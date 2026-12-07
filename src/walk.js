@@ -1,0 +1,2 @@
+export function canOccupy(x,z,boxes,r=.28){if(x-r< -8.65||x+r>8.65||z-r< -7.65||z+r>7.65)return false;return boxes.every(b=>{const nx=Math.max(b.minX,Math.min(x,b.maxX)),nz=Math.max(b.minZ,Math.min(z,b.maxZ));return (x-nx)**2+(z-nz)**2>=r*r})}
+export function moveWithCollision(position,dx,dz,boxes,r=.28){let [x,z]=position;const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.1));for(let i=0;i<n;i++){if(canOccupy(x+dx/n,z,boxes,r))x+=dx/n;if(canOccupy(x,z+dz/n,boxes,r))z+=dz/n}return [x,z]}

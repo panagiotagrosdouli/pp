@@ -4,3 +4,11 @@
 #sensor-status{font:11px/1.5 monospace;color:#9be2d7}#vr-entry{z-index:2!important;bottom:15px!important;left:auto!important;right:15px!important;width:140px!important}@media(max-width:650px){#vr-entry{bottom:auto!important;top:15px!important}}
 
 .lab-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0}.lab-tabs button[aria-pressed=false]{background:#203e4a;color:#e5edf1}.lab-tabs button[aria-pressed=true]{outline:2px solid #e5edf1}#lab-controls label{display:block;margin:12px 0}#lab-controls input[type=checkbox]{display:inline;width:auto}#lab-result{font-family:monospace;font-size:18px}#lab-canvas{aspect-ratio:5/3;touch-action:manipulation} @media print{#scientific-labs{display:none}}
+
+#skip-intro{position:absolute;right:20px;top:20px;z-index:5}#perception-mode{display:block;width:100%;margin:8px 0;padding:8px;background:#203e4a;color:#e5edf1;border:1px solid #52717c}#open-lab{width:100%;margin:4px 0}#skip-intro[hidden]{display:none}
+
+#slam-metrics{font:15px/1.6 monospace}#slam-canvas{aspect-ratio:640/420}@media print{#slam-research{display:none}}
+
+#neural-vision select{display:block;width:100%;padding:10px;background:#203e4a;color:#e5edf1;border:1px solid #52717c}#neural-vision label{display:block;margin:12px 0}#vision-image{object-fit:contain;background:#10242e}button:disabled{opacity:.45;cursor:not-allowed}@media print{#neural-vision{display:none}}
+
+#walk-controls[hidden]{display:none}#walk-controls p{font-size:12px;margin:6px 0}.walk-pad{display:grid;grid-template-columns:repeat(3,44px);gap:4px;touch-action:none}.walk-pad button:first-child{grid-column:2}.walk-pad button:nth-child(2){grid-column:1}.walk-pad button{min-height:44px;user-select:none;touch-action:none}
