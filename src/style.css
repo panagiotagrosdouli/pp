@@ -6,3 +6,5 @@
 .lab-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0}.lab-tabs button[aria-pressed=false]{background:#203e4a;color:#e5edf1}.lab-tabs button[aria-pressed=true]{outline:2px solid #e5edf1}#lab-controls label{display:block;margin:12px 0}#lab-controls input[type=checkbox]{display:inline;width:auto}#lab-result{font-family:monospace;font-size:18px}#lab-canvas{aspect-ratio:5/3;touch-action:manipulation} @media print{#scientific-labs{display:none}}
 
 #skip-intro{position:absolute;right:20px;top:20px;z-index:5}#perception-mode{display:block;width:100%;margin:8px 0;padding:8px;background:#203e4a;color:#e5edf1;border:1px solid #52717c}#open-lab{width:100%;margin:4px 0}#skip-intro[hidden]{display:none}
+
+#slam-metrics{font:15px/1.6 monospace}#slam-canvas{aspect-ratio:640/420}@media print{#slam-research{display:none}}
