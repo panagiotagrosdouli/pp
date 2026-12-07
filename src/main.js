@@ -1,4 +1,3 @@
-import './style.css';
 import {createArrival} from './arrival.js';
 import {createVisitor} from './visitor.js';
 import {finishFacility} from './facility.js';
