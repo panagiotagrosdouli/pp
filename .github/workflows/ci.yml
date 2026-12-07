@@ -26,6 +26,7 @@ jobs:
           fi
           test -f "$source/app/lab/page.tsx"
           test -f "$source/lib/scientificLab.ts"
+          sed -i 's/safecrossai/diploma-thesis/g' "$source/components/portfolio/PortfolioTools.tsx"
           echo "PORTFOLIO_SOURCE=$source" >> "$GITHUB_ENV"
       - name: Install, validate and build
         shell: bash

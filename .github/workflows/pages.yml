@@ -31,6 +31,7 @@ jobs:
           fi
           test -f "$source/app/lab/page.tsx"
           test -f "$source/lib/scientificLab.ts"
+          sed -i 's/safecrossai/diploma-thesis/g' "$source/components/portfolio/PortfolioTools.tsx"
           echo "PORTFOLIO_SOURCE=$source" >> "$GITHUB_ENV"
       - name: Install, validate and build
         shell: bash
@@ -78,6 +79,7 @@ jobs:
           source="$RUNNER_TEMP/migration/personalportfolio-main"
           test -f "$source/app/lab/page.tsx"
           test -f "$source/package-lock.json"
+          sed -i 's/safecrossai/diploma-thesis/g' "$source/components/portfolio/PortfolioTools.tsx"
           cp "$RUNNER_TEMP/validated-lockfile/package-lock.json" "$source/package-lock.json"
           rsync -a --delete --exclude='/.git/' --exclude='/.github/' "$source/" "$GITHUB_WORKSPACE/"
           git add -A
