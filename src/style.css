@@ -4,3 +4,5 @@
 #sensor-status{font:11px/1.5 monospace;color:#9be2d7}#vr-entry{z-index:2!important;bottom:15px!important;left:auto!important;right:15px!important;width:140px!important}@media(max-width:650px){#vr-entry{bottom:auto!important;top:15px!important}}
 
 .lab-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:24px 0}.lab-tabs button[aria-pressed=false]{background:#203e4a;color:#e5edf1}.lab-tabs button[aria-pressed=true]{outline:2px solid #e5edf1}#lab-controls label{display:block;margin:12px 0}#lab-controls input[type=checkbox]{display:inline;width:auto}#lab-result{font-family:monospace;font-size:18px}#lab-canvas{aspect-ratio:5/3;touch-action:manipulation} @media print{#scientific-labs{display:none}}
+
+#skip-intro{position:absolute;right:20px;top:20px;z-index:5}#perception-mode{display:block;width:100%;margin:8px 0;padding:8px;background:#203e4a;color:#e5edf1;border:1px solid #52717c}#open-lab{width:100%;margin:4px 0}#skip-intro[hidden]{display:none}
