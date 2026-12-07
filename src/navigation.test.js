@@ -1,0 +1,1 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {plan} from './navigation.js';test('routes around blocked cell',()=>{const p=plan([0,0],[2,0],new Set(['1,0']),3,3);assert.equal(p.length,5);assert.ok(!p.some(q=>q.join(',')==='1,0'))});test('unreachable returns empty',()=>assert.deepEqual(plan([0,0],[2,0],new Set(['1,0','1,1']),3,2),[]));
