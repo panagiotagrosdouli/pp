@@ -8,3 +8,5 @@
 #skip-intro{position:absolute;right:20px;top:20px;z-index:5}#perception-mode{display:block;width:100%;margin:8px 0;padding:8px;background:#203e4a;color:#e5edf1;border:1px solid #52717c}#open-lab{width:100%;margin:4px 0}#skip-intro[hidden]{display:none}
 
 #slam-metrics{font:15px/1.6 monospace}#slam-canvas{aspect-ratio:640/420}@media print{#slam-research{display:none}}
+
+#neural-vision select{display:block;width:100%;padding:10px;background:#203e4a;color:#e5edf1;border:1px solid #52717c}#neural-vision label{display:block;margin:12px 0}#vision-image{object-fit:contain;background:#10242e}button:disabled{opacity:.45;cursor:not-allowed}@media print{#neural-vision{display:none}}
