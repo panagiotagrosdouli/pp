@@ -1,9 +1,10 @@
-name: Build and verify
+name: Verify scientific portfolio
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -12,10 +13,35 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npm test
-      - run: npm run build
+      - name: Prepare portfolio source
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f pp-scientific-portfolio.zip ]; then
+            unzip -tq pp-scientific-portfolio.zip
+            unzip -q pp-scientific-portfolio.zip -d "$RUNNER_TEMP/portfolio-build"
+            source="$RUNNER_TEMP/portfolio-build/personalportfolio-main"
+          else
+            source="$GITHUB_WORKSPACE"
+          fi
+          test -f "$source/app/lab/page.tsx"
+          test -f "$source/lib/scientificLab.ts"
+          echo "PORTFOLIO_SOURCE=$source" >> "$GITHUB_ENV"
+      - name: Install, validate and build
+        shell: bash
+        env:
+          NEXT_PUBLIC_SITE_URL: https://panagiotagrosdouli.github.io/pp
+        run: |
+          set -euo pipefail
+          cd "$PORTFOLIO_SOURCE"
+          npm ci --legacy-peer-deps
+          npm run typecheck
+          npm test
+          npm run build
+          test -f out/index.html
+          test -f out/lab/index.html
+          test -d out/_next
       - uses: actions/upload-artifact@v4
         with:
           name: website
-          path: dist/
+          path: ${{ env.PORTFOLIO_SOURCE }}/out

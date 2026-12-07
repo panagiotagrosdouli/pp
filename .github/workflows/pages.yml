@@ -1,4 +1,4 @@
-name: Deploy built website to Pages
+name: Build scientific portfolio and deploy to GitHub Pages
 on:
   push:
     branches: [main]
@@ -18,21 +18,70 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
-      - run: npm test
-      - run: npm run build
-      - run: test -f dist/index.html && test -d dist/assets && grep -q 'assets/.*\.css' dist/index.html
+      - name: Prepare portfolio source
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f pp-scientific-portfolio.zip ]; then
+            unzip -tq pp-scientific-portfolio.zip
+            unzip -q pp-scientific-portfolio.zip -d "$RUNNER_TEMP/portfolio-build"
+            source="$RUNNER_TEMP/portfolio-build/personalportfolio-main"
+          else
+            source="$GITHUB_WORKSPACE"
+          fi
+          test -f "$source/app/lab/page.tsx"
+          test -f "$source/lib/scientificLab.ts"
+          echo "PORTFOLIO_SOURCE=$source" >> "$GITHUB_ENV"
+      - name: Install, validate and build
+        shell: bash
+        env:
+          NEXT_PUBLIC_SITE_URL: https://panagiotagrosdouli.github.io/pp
+        run: |
+          set -euo pipefail
+          cd "$PORTFOLIO_SOURCE"
+          npm ci --legacy-peer-deps
+          npm run typecheck
+          npm test
+          npm run build
+          test -f out/index.html
+          test -f out/lab/index.html
+          test -d out/_next
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
-  deploy:
+          path: ${{ env.PORTFOLIO_SOURCE }}/out
+  migrate-source:
     needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replace legacy source only after a successful build
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f pp-scientific-portfolio.zip ]; then
+            echo "Source is already migrated."
+            exit 0
+          fi
+          unzip -q pp-scientific-portfolio.zip -d "$RUNNER_TEMP/migration"
+          source="$RUNNER_TEMP/migration/personalportfolio-main"
+          test -f "$source/app/lab/page.tsx"
+          test -f "$source/package-lock.json"
+          rsync -a --delete --exclude='/.git/' --exclude='/.github/' "$source/" "$GITHUB_WORKSPACE/"
+          git add -A
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Migrate validated scientific portfolio source from uploaded archive"
+          git push origin HEAD:main
+  deploy:
+    needs: [build, migrate-source]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy
+      - name: Deploy to GitHub Pages only
         id: deployment
         uses: actions/deploy-pages@v4
