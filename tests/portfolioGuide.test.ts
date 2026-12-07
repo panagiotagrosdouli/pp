@@ -1,0 +1,3 @@
+import {describe,it,expect} from "vitest";
+import {retrievePortfolioTopic} from "../lib/portfolioGuide";
+describe("grounded portfolio guide",()=>{it("matches documented topics",()=>{expect(retrievePortfolioTopic("Explain SLAM")?.title).toBe("SLAM simulator");expect(retrievePortfolioTopic("διπλωματική")?.title).toBe("Diploma thesis");});it("does not fabricate unknown answers",()=>{expect(retrievePortfolioTopic("weather tomorrow")).toBeNull();});});

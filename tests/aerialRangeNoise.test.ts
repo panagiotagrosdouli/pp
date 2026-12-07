@@ -1,0 +1,3 @@
+import {describe,it,expect} from "vitest";
+import {createRangeNoise} from "../lib/dronePhysics";
+describe("synthetic lidar range noise",()=>{it("is reproducible for a fixed seed",()=>{const a=createRangeNoise(2026,.035),b=createRangeNoise(2026,.035);expect(Array.from({length:64},a)).toEqual(Array.from({length:64},b));});it("has bounded expected spread in a representative sample",()=>{const n=createRangeNoise(42,.035),v=Array.from({length:4096},n);const mean=v.reduce((s,x)=>s+x,0)/v.length;const rms=Math.sqrt(v.reduce((s,x)=>s+x*x,0)/v.length);expect(Math.abs(mean)).toBeLessThan(.003);expect(rms).toBeGreaterThan(.030);expect(rms).toBeLessThan(.040);});});
