@@ -13,3 +13,6 @@ Synthetic constant-velocity forecasting versus a rule-based reference (12 sample
 
 ## Visitor navigation
 First-person desktop and touch movement (WASD/arrows, drag to look), kinematic circle-versus-AABB obstacle avoidance, room boundaries and mode switching. Not a rigid-body physics simulation or VR controller locomotion. Advanced mapping and vision stations link to their corresponding research demos.
+
+## Facility art direction
+Procedural floor material, architectural trim, station monitors and signage, and equipment on existing cabinet footprints. Monitor charts are illustrative, not experimental data. The facility is fictional, not a reconstruction of a real university.
