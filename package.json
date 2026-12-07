@@ -7,10 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test",
-    "assets": "node scripts/fetch-robot.mjs",
-    "prebuild": "npm run assets",
-    "predev": "npm run assets"
+    "test": "node --test"
   },
   "dependencies": {
     "three": "0.181.2"
