@@ -34,3 +34,7 @@ The visitor-supplied aerial image is used as a visual reference for asymmetric p
 ## Roof and facade refinement
 
 The supplied aerial reference visibly contains flat grey roofs with parapets and grouped mechanical units, white wall surfaces and darker glazing. Added geometry is fitted inside the mapped wing footprints using containment checks; equipment count, positions and dimensions are illustrative rather than measured. Roof parapets and equipment participate in collision and synthetic sensor geometry. No synthetic image is presented as an actual photograph.
+
+## Window assembly detail
+
+Each estimated bay now contains separately modeled twin glazing panes, perimeter frames, central mullion, gasket, sill and lintel/shadow details using instanced geometry. These are architectural approximations, not measured window counts or dimensions; no claim of as-built accuracy is made. The existing mapped building footprint remains unchanged.

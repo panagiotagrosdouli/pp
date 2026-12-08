@@ -798,21 +798,30 @@ export function CampusFlight({
           band(8.83,.34,.15,.34,slabMat);
           band(9.12,.24,.05,.20,plinthMat);
           if(length<2.8)continue;
+          // Model each visible window as a layered architectural assembly.
+          // Bay dimensions are estimated, not measured from an elevation.
           const count=Math.max(1,Math.floor(length/2.5));
           const pitch=length/count;
+          const frameWidth=Math.min(.075,pitch*.045);
+          const gasketMat=recessMat;
           for(const y of ECE_ELEVATION.windowCenters){
             for(let j=0;j<count;j++){
-              const along=(j+.5)*pitch-length/2;
-              const px=cx+tx*along,pz=cz+tz*along;
-              addPanel(pitch*.88,1.77,.095,px+nx*.045,y,pz+nz*.045,angle,recessMat);
-              addPanel(pitch*.76,1.57,.075,px+nx*.095,y,pz+nz*.095,angle,glazing);
-              for(const edge of [-1,1]){
-                addPanel(.055,1.75,.13,px+tx*edge*pitch*.41+nx*.12,y,pz+tz*edge*pitch*.41+nz*.12,angle,frameMat);
+              const u=(j+.5)*pitch-length/2;
+              const px=cx+tx*u,pz=cz+tz*u;
+              const part=(w:number,h:number,d:number,along:number,vertical:number,out:number,mat:THREE.Material)=>addPanel(w,h,d,px+tx*along+nx*out,y+vertical,pz+tz*along+nz*out,angle,mat);
+              const w=pitch*.78,h=1.48;
+              // Dark backing, individually framed twin panes and sill.
+              part(w+.13,h+.14,.035,0,0,.03,recessMat);
+              for(const sign of [-1,1]){
+                part(w/2-frameWidth*1.6,h-frameWidth*2,.035,sign*w/4,0,.055,glazing);
+                part(frameWidth,h+.08,.09,sign*(w/2+.015),0,.085,frameMat);
+                part(w+.08,frameWidth,.09,0,sign*(h/2+.025),.085,frameMat);
+                part(frameWidth*.35,h-frameWidth*2,.025,sign*(w/2-frameWidth),0,.076,gasketMat);
               }
-              addPanel(pitch*.88,.09,.24,px+nx*.15,y-.90,pz+nz*.15,angle,slabMat);
-              addPanel(pitch*.82,.06,.12,px+nx*.12,y+.83,pz+nz*.12,angle,frameMat);
-              addPanel(.065,1.69,.095,px+nx*.085,y,pz+nz*.085,angle,frameMat);
-              addPanel(pitch*.83,.055,.095,px+nx*.085,y-.81,pz+nz*.085,angle,frameMat);
+              part(frameWidth,h,.10,0,0,.09,frameMat);
+              part(w+.25,.085,.29,0,-h/2-.095,.14,slabMat);
+              part(w+.12,.035,.16,0,-h/2-.15,.09,recessMat);
+              part(w+.20,.10,.19,0,h/2+.10,.12,slabMat);
             }
           }
         }
@@ -906,7 +915,7 @@ export function CampusFlight({
         accessRoad.name="Illustrative road alignment from official site diagram";
         accessRoad.receiveShadow=true;scene.add(accessRoad);surfaces.push(accessRoad);
         element.dataset.roadGeometry="study-guide-schematic";
-        element.dataset.facadeGeometry="reference-inspired-unmeasured";
+        element.dataset.facadeGeometry="layered-window-assemblies-unmeasured";
         const groundExtent=Math.max(160,bounds.getSize(new THREE.Vector2()).length()*2.5+40);
         box(groundExtent,.15,groundExtent,0,-.23,0,grass);
         const horizon=new THREE.Mesh(new THREE.PlaneGeometry(20000,20000),new THREE.MeshStandardMaterial({color:0x827b6b,roughness:1}));
