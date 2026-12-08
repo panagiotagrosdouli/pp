@@ -40,7 +40,8 @@ async function texture(asset,keys,stem){
  const failures=[];
  for(const key of keys){
   for(const [format,extension] of [["jpg","jpg"],["jpeg","jpg"],["png","png"],["webp","webp"]]){
-   const record=asset[key]?.["1k"]?.[format];
+   const actualKey=Object.keys(asset).find(candidate=>candidate.toLowerCase()===key.toLowerCase());
+   const record=actualKey?asset[actualKey]?.["1k"]?.[format]:undefined;
    if(!record)continue;
    try{return await save(record,stem+"."+extension);}
    catch(error){failures.push(key+"/"+format+": "+error.message);}

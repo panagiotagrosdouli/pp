@@ -338,6 +338,31 @@ def main() -> int:
                 controls.locator("#world-replay").wait_for(state="visible", timeout=5000)
                 controls.locator("#world-replay").evaluate("el => el.click()")
                 controls.locator(".pg-campus-flight .pg-flight-skip").wait_for(state="visible", timeout=25000)
+                # The display selector must affect rendering, not sensor sampling.
+                controls.get_by_role("button", name="Explore campus · Fly the drone", exact=True).click(timeout=30000)
+                selector = controls.get_by_role("group", name="Sensor display", exact=True)
+                for label, mode, points, rays in (
+                    ("Camera", "camera", False, False),
+                    ("Points", "points", True, False),
+                    ("Scan", "scan", True, True),
+                    ("Auto", "auto", True, True),
+                ):
+                    button = selector.get_by_role("button", name=label, exact=True)
+                    button.click(timeout=30000)
+                    controls.wait_for_function("""expected => {
+                      const d = document.querySelector('.pg-campus-render')?.dataset;
+                      return d?.sensorView === expected.mode &&
+                        d.pointCloudVisible === String(expected.points) &&
+                        d.scanRaysVisible === String(expected.rays);
+                    }""", arg={"mode": mode, "points": points, "rays": rays}, timeout=30000)
+                    if button.get_attribute("aria-pressed") != "true":
+                        failures.append(f"cinematic [sensor display] {label} not selected")
+                    if mode == "camera":
+                        previous_scan = controls.locator(".pg-campus-render").get_attribute("data-lidar-scan-count")
+                        controls.wait_for_function("""previous => Number(document.querySelector('.pg-campus-render')?.dataset.lidarScanCount) > Number(previous || 0)""", arg=previous_scan, timeout=30000)
+                        controls.screenshot(path=str(TARGET / "campus-camera-clean.png"), full_page=False)
+                    elif mode == "scan":
+                        controls.screenshot(path=str(TARGET / "campus-sensor-scan.png"), full_page=False)
                 controls.locator(".pg-campus-flight .pg-flight-skip").evaluate("el => el.click()")
                 controls.wait_for_function("() => !document.querySelector('.pg-campus-render')", timeout=5000)
                 controls.locator("#world-replay").evaluate("el => el.click()")
