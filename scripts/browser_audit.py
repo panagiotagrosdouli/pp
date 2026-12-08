@@ -369,6 +369,12 @@ def main() -> int:
                   return d?.flightCamera === 'campus-oblique' && d.inspectionSettled === 'true' &&
                     d.campusFullyFramed === 'true' && d.sensorView === 'camera';
                 }""", polling=100, timeout=60000)
+                if (OUT / "media" / "duth-sentinel-ground.png").is_file() and (OUT / "media" / "duth-sentinel-ground.json").is_file():
+                    controls.wait_for_function("""() => {
+                      const d=document.querySelector('.pg-campus-render')?.dataset;
+                      return d?.sentinelGround === 'worldcover-sentinel2-2021-10m' &&
+                        d.sentinelBlend === 'opaque-terrain-material';
+                    }""", polling=100, timeout=30000)
                 review=controls.locator(".pg-campus-render").evaluate("el => ({...el.dataset})")
                 if review.get("cameraCollision") != "none":
                     failures.append("cinematic [oblique review] camera collision")
