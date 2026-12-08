@@ -299,11 +299,16 @@ export function CampusFlight({
       obstacles.push({ name, bounds: new THREE.Box3().setFromObject(mesh).expandByScalar(clearance) });
     };
 
-    box(110, 0.25, 110, 0, -0.15, 0, grass);
-    box(12, 0.04, 90, 0, 0, 0, road);
-    box(85, 0.04, 6, 0, 0.01, 6, road);
-    box(3.2,0.07,70, -5.8,0.03,0,material(0xb6b0a1));
-    box(25,0.055,12,-16,0.025,4,material(0xb9b3a5));
+    // Fallback scenery only. These meshes are not registered sensor surfaces
+    // or obstacles and must not cover the mapped campus terrain.
+    const fallbackGround=[
+      box(110, 0.25, 110, 0, -0.15, 0, grass),
+      box(12, 0.04, 90, 0, 0, 0, road),
+      box(85, 0.04, 6, 0, 0.01, 6, road),
+      box(3.2,0.07,70, -5.8,0.03,0,material(0xb6b0a1)),
+      box(25,0.055,12,-16,0.025,4,material(0xb9b3a5))
+    ];
+    element.dataset.fallbackGroundVisible="true";
     const takeoffPad = box(4, 0.18, 4, 0, 0.08, 30, roof);
     registerObstacle("takeoff-pad-roof", takeoffPad, 0.005);
 
@@ -1164,6 +1169,8 @@ export function CampusFlight({
           new THREE.Vector3(0,.35,4));
         drone.position.copy(surveyRoute[0]);
         element.dataset.surveyGeometry="mapped-bounds";
+        fallbackGround.forEach(mesh=>{mesh.visible=false;});
+        element.dataset.fallbackGroundVisible="false";
         mappedReady=true;element.dataset.campusGeometry="osm-footprint-assumed-height";
         groundCallback.current?.(groundPolygons);element.dataset.sharedGroundPolygons=String(groundPolygons.length);refreshStatic();
       }).catch(()=>{if(!disposed)element.dataset.campusGeometry="illustrative-fallback";});
