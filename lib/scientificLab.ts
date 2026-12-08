@@ -1,8 +1,11 @@
+import {quadrotor,planGrid,navigationObstacles} from './advancedDynamics';
 // SI units. Synthetic experiments, not calibrated hardware or trained AI.
 export type Sample = {t:number;x:number;y:number;value:number};
-export type Mode = 'flight'|'trajectory'|'optical'|'arm'|'lidar'|'localization'|'inverse'|'ber';
+export type Mode = 'flight'|'trajectory'|'optical'|'arm'|'lidar'|'localization'|'inverse'|'ber'|'quadrotor'|'navigation';
 export function experiment(mode:Mode,p:number):Sample[]{
  const out:Sample[]=[];
+ if(mode==='quadrotor')return quadrotor(p).map(s=>({t:s.t,x:s.t,y:s.position[2],value:s.position[0]}));
+ if(mode==='navigation')return planGrid(11,11,[0,0],[10,10],navigationObstacles(p)).map(([x,y],i)=>({t:i,x,y,value:i}));
  if(mode==='localization')return localization(p);
  if(mode==='inverse'){for(let i=0;i<=100;i++){const t=i*.05,x=p*Math.cos(t),y=p*Math.sin(t),q=inverseArm(x,y);if(q)out.push({t,x:Math.cos(q.a)+.7*Math.cos(q.a+q.b),y:Math.sin(q.a)+.7*Math.sin(q.a+q.b),value:q.b});}return out;}
  if(mode==='ber'){for(let i=0;i<=100;i++){const d=i*.5,ebn0=1000*Math.exp(-p*d);out.push({t:d,x:d,y:bpskBer(ebn0),value:ebn0});}return out;}
