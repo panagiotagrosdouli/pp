@@ -35,7 +35,7 @@ CAPTURE = {
 class LocalHandler(SimpleHTTPRequestHandler):
     def translate_path(self, path: str) -> str:
         parsed = urlparse(path).path
-        prefix = "/personalportfolio"
+        prefix = "/pp"
         if parsed == prefix or parsed.startswith(prefix + "/"):
             parsed = parsed[len(prefix):] or "/"
         # The static Next.js export writes routes as directory/index.html.
@@ -56,8 +56,8 @@ def routes_from_sitemap() -> list[str]:
     for url in locs:
         parsed = urlparse(url)
         path = parsed.path
-        if path.startswith("/personalportfolio/"):
-            path = path[len("/personalportfolio"):]
+        if path.startswith("/pp/"):
+            path = path[len("/pp"):]
         routes.add(path if path.endswith("/") else path + "/")
     return sorted(routes)
 
@@ -99,7 +99,7 @@ def main() -> int:
     handler = partial(LocalHandler, directory=str(OUT))
     server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    origin = f"http://127.0.0.1:{server.server_port}/personalportfolio"
+    origin = f"http://127.0.0.1:{server.server_port}/pp"
     routes = routes_from_sitemap()
     failures: list[str] = []
     summary: list[dict[str, object]] = []
@@ -166,9 +166,9 @@ def main() -> int:
                         # Check the emitted static files, not merely the content registry.
                         for href in page.locator("a[href]").evaluate_all("(links) => links.map(a => a.href)"):
                             parsed = urlparse(href)
-                            if parsed.netloc != urlparse(origin).netloc or not parsed.path.startswith("/personalportfolio/"):
+                            if parsed.netloc != urlparse(origin).netloc or not parsed.path.startswith("/pp/"):
                                 continue
-                            relative = unquote(parsed.path[len("/personalportfolio/"):])
+                            relative = unquote(parsed.path[len("/pp/"):])
                             candidate = OUT / relative
                             if not (candidate.is_file() or (candidate / "index.html").is_file() or candidate.with_suffix(".html").is_file()):
                                 failures.append(f"{route} [{width}] missing internal target: {parsed.path}")
@@ -500,12 +500,12 @@ def main() -> int:
                 elapsed = evidence["humanoid"]["elapsed"]
                 performance["automatic_tour_wall_seconds"] = float(elapsed)
                 final = evidence["humanoid"]
-                if final.get("previewComplete") != "true" or final.get("blockedSteps") != "0":
-                    failures.append(f"cinematic [preview] short autonomous mapping demonstration did not finish safely: {final}")
+                if final.get("routeComplete") != "true" or final.get("blockedSteps") != "0":
+                    failures.append(f"cinematic [preview] full autonomous mapping demonstration did not finish safely: {final}")
                 sim_time = float(final.get("simTime", "0"))
                 performance["courtyard_simulated_seconds"] = sim_time
-                if not 10 <= sim_time <= 14:
-                    failures.append(f"cinematic [simulation duration] preview took {sim_time:.1f}s")
+                if not 0 < sim_time <= 120:
+                    failures.append(f"cinematic [simulation duration] full route took {sim_time:.1f}s")
                 # The automatic first-visit tour wall time includes reference-dialog
                 # inspection and software-rendered CI. Keep the simulated-time
                 # bound above and the bounded checkpoint waits as correctness gates.\n                # Full-loop safety remains independently checked by slamFullRoute.test.ts.

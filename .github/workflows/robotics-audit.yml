@@ -1,0 +1,39 @@
+name: Immersive robotics browser audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'components/portfolio/CampusFlight.tsx'
+      - 'components/portfolio/RobotIntro.tsx'
+      - 'lib/campus*.ts'
+      - 'lib/portfolioSlam.ts'
+      - 'scripts/browser_audit.py'
+      - '.github/workflows/robotics-audit.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci --legacy-peer-deps --no-audit --no-fund
+      - run: npm run typecheck && npm test && npm run build
+        env:
+          NEXT_PUBLIC_SITE_URL: https://panagiotagrosdouli.github.io/pp
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: python scripts/browser_audit.py
+        env:
+          TESTED_COMMIT: ${{ github.sha }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: robotics-browser-evidence
+          path: docs/screenshots/
