@@ -1,4 +1,3 @@
-import re
 #!/usr/bin/env python3
 """Real Chromium smoke audit of Next.js static export; no fake screenshots.
 
@@ -7,6 +6,7 @@ The script serves out/ through a local HTTP server and checks all sitemap URLs a
 """
 from __future__ import annotations
 
+import re
 import json
 import os
 import threading
