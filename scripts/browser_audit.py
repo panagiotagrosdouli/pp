@@ -1,3 +1,4 @@
+import re
 #!/usr/bin/env python3
 """Real Chromium smoke audit of Next.js static export; no fake screenshots.
 
@@ -263,7 +264,7 @@ def main() -> int:
                         page.wait_for_function("(mode) => document.querySelector('.pg-campus-render')?.dataset.slamCamera === mode", arg=mode.lower(), timeout=30000)
                         if camera_button.get_attribute("aria-pressed") != "true":
                             failures.append(f"robotics [{name}] camera mode did not activate: {mode}")
-                    if not page.get_by_text("SYNTHETIC 2D SLAM", exact=False).is_visible():
+                    if not page.locator(".pg-intro-bottom").get_by_text(re.compile(r"(MAPPED BUILDING \+ APPROXIMATE COURTYARD SLAM|SYNTHETIC 2D SLAM)")).is_visible():
                         failures.append(f"robotics [{name}] SLAM diagnostics are not visible")
                     engineering = page.get_by_role("button", name="Engineering details", exact=True)
                     engineering.wait_for(state="visible", timeout=10000)
@@ -272,6 +273,10 @@ def main() -> int:
                     expanded.wait_for(state="visible", timeout=10000)
                     if expanded.get_attribute("aria-expanded") != "true":
                         failures.append(f"robotics [{name}] engineering detail toggle failed to open")
+                    page.locator('.pg-telemetry[aria-label="Live simulation diagnostics"]').wait_for(state="visible", timeout=10000)
+                    for metric in ("SLAM POSITION RMSE", "ODOMETRY POSITION RMSE", "SIMULATION TIME"):
+                        if not page.locator(".pg-telemetry").get_by_text(metric, exact=True).is_visible():
+                            failures.append(f"robotics [{name}] missing live metric: {metric}")
                     page.screenshot(path=str(TARGET / f"robotics-engineering-{name}.png"), full_page=False, animations="disabled")
                     expanded.evaluate("el => el.click()")
                     engineering.wait_for(state="visible", timeout=10000)
