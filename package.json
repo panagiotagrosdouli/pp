@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "npm run assets:campus && npm run assets:optimize && npm run assets:convert-icub && next build --webpack",
-    "predev": "npm run assets:optimize",
+    "predev": "node scripts/prepare-campus-visuals.mjs && npm run assets:optimize",
     "assets:campus": "node scripts/prepare-campus-assets.mjs",
     "assets:optimize": "node scripts/optimize_public_assets.mjs",
     "assets:convert-icub": "node scripts/convert_icub_assets.mjs",
