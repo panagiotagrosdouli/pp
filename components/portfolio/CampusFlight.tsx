@@ -1035,6 +1035,40 @@ export function CampusFlight({
           bladeColor.setHSL(.16+random()*.09,.18+random()*.17,.25+random()*.16);cover.setColorAt(coverCount++,bladeColor);
         }
         cover.count=coverCount;cover.instanceMatrix.needsUpdate=true;if(cover.instanceColor)cover.instanceColor.needsUpdate=true;cover.computeBoundingSphere();cover.receiveShadow=true;scene.add(cover);
+        // Small irregular Mediterranean-style ground-cover shrubs, confined to
+        // illustrative planting beds. These are rendering details, not surveyed
+        // trees or obstacles. Keep their height below the existing low cover scale.
+        const shrubGeometry=new THREE.IcosahedronGeometry(1,1);
+        const shrubMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.96});
+        const shrubs=new THREE.InstancedMesh(shrubGeometry,shrubMaterial,432);
+        const shoot=new THREE.Object3D(),leafTint=new THREE.Color();
+        const centres:THREE.Vector2[]=[];
+        let shrubCount=0;
+        for(let attempt=0;attempt<400&&centres.length<24;attempt++){
+          const x=-8.2+16.4*random(),z=-6.5+13*random(),r=.16+random()*.08;
+          // Keep the entire crown in the planting bed, away from pavement.
+          if(!insideBed(x,z)||!insideBed(x-r,z)||!insideBed(x+r,z)||!insideBed(x,z-r)||!insideBed(x,z+r))continue;
+          if(centres.some(p=>p.distanceToSquared(new THREE.Vector2(x,z))<.55*.55))continue;
+          centres.push(new THREE.Vector2(x,z));
+          const hue=.18+random()*.075;
+          for(let j=0;j<18;j++){
+            const angle=j*2.399963+random()*.3;
+            const radius=r*.74*Math.sqrt(j/18);
+            const h=.045+(.07+random()*.07)*(1-radius/r);
+            const width=.05+random()*.035;
+            shoot.position.set(x+Math.cos(angle)*radius,.031+h,z+Math.sin(angle)*radius);
+            shoot.rotation.set(random()*.6,angle,random()*.6);
+            shoot.scale.set(width,.035+random()*.055,width*(.75+random()*.35));
+            shoot.updateMatrix();
+            shrubs.setMatrixAt(shrubCount,shoot.matrix);
+            leafTint.setHSL(hue+(random()-.5)*.035,.14+random()*.23,.19+random()*.19);
+            shrubs.setColorAt(shrubCount++,leafTint);
+          }
+        }
+        shrubs.count=shrubCount;shrubs.instanceMatrix.needsUpdate=true;
+        if(shrubs.instanceColor)shrubs.instanceColor.needsUpdate=true;
+        shrubs.computeBoundingSphere();shrubs.receiveShadow=true;scene.add(shrubs);
+        element.dataset.decorativeShrubCount=String(centres.length);
         const joints:number[]=[];
         for(let x=-9;x<=9;x+=1.05)for(let z=-7.8;z<7.8;z+=.35)if(!insideBed(x,z+.175))joints.push(x,.031,z,x,.031,z+.35);
         for(let z=-7.5;z<=7.5;z+=1.05)for(let x=-9.3;x<9.3;x+=.35)if(!insideBed(x+.175,z))joints.push(x,.031,z,x+.35,.031,z);
