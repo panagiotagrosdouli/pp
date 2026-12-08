@@ -5,6 +5,7 @@ import Image from "next/image";
 import MappedEceView from "./MappedEceView";
 import { campusFrameDistance, campusOverviewWeight } from "@/lib/campusFraming";
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ECE_ELEVATION, facadeOutwardNormal, matchConnectorAnchors } from "@/lib/campusArchitecture";
 import { createSurfaceMaps, applySurfaceMaps } from "@/lib/campusMaterials";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -872,6 +873,40 @@ export function CampusFlight({
         camera.far=Math.max(180,groundExtent*2);camera.updateProjectionMatrix();
         scene.fog=new THREE.Fog(0xb9cbd4,Math.max(75,groundExtent*.65),Math.max(170,groundExtent*1.6));
 
+        // Batch static architectural meshes by material; preserve the exact
+        // source triangle positions and the independent collision geometry.
+        // Ray casting now sees the same merged surfaces, with fewer draw calls.
+        buildingGroup.updateMatrixWorld(true);
+        const batches=new Map<THREE.Material,{geometry:THREE.BufferGeometry;source:THREE.Mesh}[]>();
+        for(const child of [...buildingGroup.children]){
+          if(!(child instanceof THREE.Mesh)||child instanceof THREE.InstancedMesh)continue;
+          if(Array.isArray(child.material)){
+            const original=child.geometry.index?child.geometry.toNonIndexed():child.geometry.clone();
+            for(const group of original.groups){
+              const piece=new THREE.BufferGeometry();
+              for(const key of ["position","normal","uv"]){
+                const attr=original.getAttribute(key);if(!attr)continue;
+                piece.setAttribute(key,new THREE.BufferAttribute(new Float32Array(attr.array.slice(group.start*attr.itemSize,(group.start+group.count)*attr.itemSize)),attr.itemSize));
+              }
+              piece.applyMatrix4(child.matrixWorld);const mat=child.material[group.materialIndex??0];const batch=batches.get(mat)??[];batch.push({geometry:piece,source:child});batches.set(mat,batch);
+            }
+            original.dispose();
+          }else if(child.geometry.getAttribute("uv")&&child.geometry.getAttribute("normal")){
+            const piece=child.geometry.index?child.geometry.toNonIndexed():child.geometry.clone();
+            piece.clearGroups();piece.applyMatrix4(child.matrixWorld);const batch=batches.get(child.material)??[];batch.push({geometry:piece,source:child});batches.set(child.material,batch);
+          }
+        }
+        const mergedSources=new Set<THREE.Mesh>();
+        for(const [mat,batch] of batches){
+          const combined=mergeGeometries(batch.map(x=>x.geometry),false);
+          batch.forEach(x=>x.geometry.dispose());
+          if(!combined)throw Error("Static architecture batch could not be merged");
+          const mesh=new THREE.Mesh(combined,mat);mesh.castShadow=true;mesh.receiveShadow=true;buildingGroup.add(mesh);mesh.updateWorldMatrix(true,false);
+          if(batch.some(x=>surfaces.includes(x.source)))surfaces.push(mesh);
+          batch.forEach(x=>mergedSources.add(x.source));
+        }
+        for(const source of mergedSources){source.removeFromParent();source.geometry.dispose();const i=surfaces.indexOf(source);if(i>=0)surfaces.splice(i,1);}
+        element.dataset.architectureBatches=String(batches.size);
         const mappedBounds=new THREE.Box3().setFromObject(buildingGroup).union(new THREE.Box3().setFromObject(facadeGroup));
         campusFramingBounds.copy(mappedBounds);
         campusOverview.copy(mappedBounds.getCenter(new THREE.Vector3()));
@@ -1384,7 +1419,7 @@ export function CampusFlight({
       lastRenderFrame = now;
       // Keep the scripted flight on elapsed time when software rendering is slow.
       // The survey collision check below covers the full swept drone bounds.
-      const dt = Math.min(0.4, frameMs / 1000);
+      const dt = Math.min(0.5, frameMs / 1000);
       if (frameMs > 50) slowFrames += 1; else slowFrames = Math.max(0, slowFrames - 1);
       if (!reducedResolution && slowFrames >= 3) {
         reducedResolution = true; renderer.setPixelRatio(0.65); resize();
@@ -1395,6 +1430,7 @@ export function CampusFlight({
       }
       if(reducedResolution&&slowFrames>=12&&frameMs>180&&renderer.shadowMap.enabled){
         renderer.shadowMap.enabled=false;
+        renderer.setPixelRatio(.4);resize();
         element.dataset.renderQuality="adaptive-essential";
       }
       frameHistory[frameHistoryIndex]=frameMs;frameHistoryIndex=(frameHistoryIndex+1)%frameHistory.length;frameHistoryCount=Math.min(frameHistoryCount+1,frameHistory.length);
@@ -1412,7 +1448,7 @@ export function CampusFlight({
         const photoFinished=true;
         if (!start && photoFinished && modelReady && (element.dataset.campusGeometry!=="loading" || now-ambientStart>5000) && (element.dataset.environmentReady !== "loading" || now - ambientStart > 4000)) start = now;
         if (start && motionAllowed && !pilotRef.current && !referenceDialog.current?.open) {
-          if (lastFlightFrame) flightElapsed += Math.min(400,Math.max(0, now - lastFlightFrame));
+          if (lastFlightFrame) flightElapsed += Math.min(500,Math.max(0, now - lastFlightFrame));
           lastFlightFrame = now;
         }else lastFlightFrame=0;
         // Continuous, monotonic narrative progress, rather than discrete waypoint jumps.
@@ -1444,12 +1480,14 @@ export function CampusFlight({
           if(start && motionAllowed && !referenceDialog.current?.open && flightElapsed > 1500 && surveyIndex < surveyRoute.length){
             surveyDelta.subVectors(surveyRoute[surveyIndex],drone.position);
             const distance=surveyDelta.length();
+            element.dataset.waypointDistance=distance.toFixed(3);
+            element.dataset.surveySpeed=surveyVelocity.length().toFixed(3);
             const next=surveyRoute[surveyIndex+1];
             // Round cruise corners, but require a settled stop at lift-off/descent gates.
             const verticalGate=!next||Math.abs(surveyRoute[surveyIndex].y-surveyRoute[surveyIndex-1].y)>1||Math.abs(next.y-surveyRoute[surveyIndex].y)>1;
             const canBlend=false; // stable hover gates; no abrupt reversal at survey endpoints
             const landing=surveyIndex===surveyRoute.length-1&&mappedReady;
-            if(distance<.24&&surveyVelocity.length()<.22&&flightDynamics.commandAcceleration.length()<.35){
+            if(distance<.32&&surveyVelocity.length()<.35&&flightDynamics.commandAcceleration.length()<.55){
               surveyIndex++;
               // Preserve velocity and attitude continuity between legs.
             }else{
