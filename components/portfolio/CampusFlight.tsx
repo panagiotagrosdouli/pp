@@ -675,7 +675,7 @@ export function CampusFlight({
           addPrism(clip(middle,p=>-across(p)*westSign),0,9,"mapped-wing-return");
           addPrism(clip(middle,p=>across(p)*westSign),3.3,6.35,"mapped-elevated-connector");
         }
-        const supportMat=material(0x35645c,.48,.55);
+        const supportMat=material(0x456b56,.20,.68);
         const bridgeWindowMat=material(0x38474c,.22,.33);
         const direction=new THREE.Vector2(axis.y,-axis.x).multiplyScalar(westSign);
         const angle=Math.atan2(axis.y,axis.x);
@@ -863,13 +863,35 @@ export function CampusFlight({
         box(groundExtent,.15,groundExtent,0,-.23,0,grass);
         const horizon=new THREE.Mesh(new THREE.PlaneGeometry(20000,20000),new THREE.MeshStandardMaterial({color:0x827b6b,roughness:1}));
         horizon.rotation.x=-Math.PI/2;horizon.position.y=-.32;horizon.receiveShadow=true;scene.add(horizon);
-        // Paved central circulation zone, inferred from the aerial image.
+        // Photo-informed courtyard: pale paving around irregular dry planting
+        // islands. Local coordinates are illustrative; not surveyed boundaries.
         const plaza=box(19,.035,16,0,.005,0,paving);surfaces.push(plaza);
+        const beds: [number,number][][]=[
+          [[-8.5,-6.8],[-4.0,-6.8],[-2.8,-3.1],[-6.9,-2.0],[-8.5,-3.7]],
+          [[2.3,-6.7],[8.2,-6.7],[8.2,-2.2],[5.3,-1.7],[2.3,-4.2]],
+          [[-8.2,2.1],[-4.6,2.1],[-2.2,6.8],[-8.2,6.8]],
+          [[2.6,3.8],[5.4,1.8],[8.1,2.5],[8.1,6.8],[4.2,6.8]]
+        ];
+        const courtyardBed=material(0x807e53,0,.99);applySurfaceMaps(courtyardBed,grassMaps,2,.009);
+        for(const polygon of beds){
+          const shape=new THREE.Shape(polygon.map(([x,z])=>new THREE.Vector2(x,-z)));
+          const geo=new THREE.ShapeGeometry(shape);geo.rotateX(-Math.PI/2);
+          const mesh=new THREE.Mesh(geo,courtyardBed);mesh.position.y=.026;mesh.receiveShadow=true;scene.add(mesh);surfaces.push(mesh);
+        }
+        // Thin paving joints, visually interrupted by planting beds.
+        const insideBed=(x:number,z:number)=>beds.some(poly=>{
+          let inside=false;
+          for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+            const [a,b]=poly[i],[c,d]=poly[j];
+            if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside;
+          }return inside;
+        });
         const joints:number[]=[];
-        for(let x=-9.5;x<=9.5;x+=1.05)joints.push(x,.027,-8,x,.027,8);
-        for(let z=-8;z<=8;z+=1.05)joints.push(-9.5,.027,z,9.5,.027,z);
+        for(let x=-9;x<=9;x+=1.05)for(let z=-7.8;z<7.8;z+=.35)if(!insideBed(x,z+.175))joints.push(x,.031,z,x,.031,z+.35);
+        for(let z=-7.5;z<=7.5;z+=1.05)for(let x=-9.3;x<9.3;x+=.35)if(!insideBed(x+.175,z))joints.push(x,.031,z,x+.35,.031,z);
         const jointsGeo=new THREE.BufferGeometry();jointsGeo.setAttribute("position",new THREE.Float32BufferAttribute(joints,3));
-        scene.add(new THREE.LineSegments(jointsGeo,new THREE.LineBasicMaterial({color:0x8c8a83,transparent:true,opacity:.48})));
+        scene.add(new THREE.LineSegments(jointsGeo,new THREE.LineBasicMaterial({color:0x8c8a83,transparent:true,opacity:.32})));
+        element.dataset.courtyardGeometry="photo-informed-unmeasured";
         camera.far=Math.max(180,groundExtent*2);camera.updateProjectionMatrix();
         scene.fog=new THREE.Fog(0xb9cbd4,Math.max(75,groundExtent*.65),Math.max(170,groundExtent*1.6));
 

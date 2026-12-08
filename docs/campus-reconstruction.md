@@ -26,3 +26,7 @@ The existing campus experience now integrates a generic SI-parameterized quadrot
 ## Photo-informed visual revision
 
 The supplied oblique aerial photograph shows dry, patchy ground, white buildings, grey roofs and the green-supported connector. Material palettes and daylight are adjusted to these visible features; no photographic texture or measured terrain is claimed. Flight now uses jerk-limited acceleration commands, yaw slew limiting, first-order rotor response and conservative survey speeds. These are illustrative controller parameters, not a PX4 implementation or calibrated aircraft.
+
+## Courtyard visual revision
+
+The visitor-supplied aerial image is used as a visual reference for asymmetric planting islands and paved circulation. Four illustrative polygonal beds replace the uniform tiled plaza. Their locations and dimensions are not surveyed; no photographic textures or precise terrain elevations are claimed. Green connector supports are recolored to match the reference more closely. Existing OSM building geometry is retained.
