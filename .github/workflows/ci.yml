@@ -1,4 +1,4 @@
-name: Verify scientific portfolio
+name: Verify portfolio
 on:
   pull_request:
     branches: [main]
@@ -13,36 +13,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Prepare portfolio source
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ -f pp-scientific-portfolio.zip ]; then
-            unzip -tq pp-scientific-portfolio.zip
-            unzip -q pp-scientific-portfolio.zip -d "$RUNNER_TEMP/portfolio-build"
-            source="$RUNNER_TEMP/portfolio-build/personalportfolio-main"
-          else
-            source="$GITHUB_WORKSPACE"
-          fi
-          test -f "$source/app/lab/page.tsx"
-          test -f "$source/lib/scientificLab.ts"
-          sed -i 's/safecrossai/diploma-thesis/g' "$source/components/portfolio/PortfolioTools.tsx"
-          echo "PORTFOLIO_SOURCE=$source" >> "$GITHUB_ENV"
       - name: Install, validate and build
-        shell: bash
         env:
           NEXT_PUBLIC_SITE_URL: https://panagiotagrosdouli.github.io/pp
         run: |
-          set -euo pipefail
-          cd "$PORTFOLIO_SOURCE"
-          npm install --legacy-peer-deps --no-audit --no-fund
+          npm ci --legacy-peer-deps --no-audit --no-fund
           npm run typecheck
           npm test
           npm run build
           test -f out/index.html
-          test -f out/lab/index.html
+          test ! -f out/lab/index.html
           test -d out/_next
-      - uses: actions/upload-artifact@v4
-        with:
-          name: website
-          path: ${{ env.PORTFOLIO_SOURCE }}/out
