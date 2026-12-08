@@ -987,9 +987,37 @@ export function CampusFlight({
         element.dataset.roadGeometry="study-guide-schematic";
         element.dataset.facadeGeometry="layered-window-assemblies-unmeasured";
         const groundExtent=Math.max(160,bounds.getSize(new THREE.Vector2()).length()*2.5+40);
-        box(groundExtent,.15,groundExtent,0,-.23,0,grass);
-        const horizon=new THREE.Mesh(new THREE.PlaneGeometry(20000,20000),new THREE.MeshStandardMaterial({color:0x827b6b,roughness:1}));
-        horizon.rotation.x=-Math.PI/2;horizon.position.y=-.32;horizon.receiveShadow=true;scene.add(horizon);
+        // One continuous flat visual terrain avoids the rectangular textured
+        // island seen in the Chromium aerial captures. This is illustrative,
+        // not mapped land cover or an elevation model; sensor geometry is unchanged.
+        const terrainExtent=Math.max(1600,groundExtent*8);
+        const terrainGeometry=new THREE.PlaneGeometry(terrainExtent,terrainExtent,160,160);
+        terrainGeometry.rotateX(-Math.PI/2);
+        const terrainPositions=terrainGeometry.getAttribute("position");
+        const terrainColors=new Float32Array(terrainPositions.count*3);
+        const lattice=(x:number,z:number)=>{
+          let n=(Math.imul(x,374761393)+Math.imul(z,668265263))|0;
+          n=Math.imul(n^(n>>>13),1274126177);
+          return ((n^(n>>>16))>>>0)/4294967295;
+        };
+        const terrainNoise=(x:number,z:number,scale:number)=>{
+          const px=x/scale,pz=z/scale,ix=Math.floor(px),iz=Math.floor(pz);
+          const u=THREE.MathUtils.smoothstep(px-ix,0,1),v=THREE.MathUtils.smoothstep(pz-iz,0,1);
+          return THREE.MathUtils.lerp(THREE.MathUtils.lerp(lattice(ix,iz),lattice(ix+1,iz),u),THREE.MathUtils.lerp(lattice(ix,iz+1),lattice(ix+1,iz+1),u),v);
+        };
+        const dryEarth=new THREE.Color(0x9b947c),grassTint=new THREE.Color(0x727d55),terrainTint=new THREE.Color();
+        for(let i=0;i<terrainPositions.count;i++){
+          const x=terrainPositions.getX(i),z=terrainPositions.getZ(i);
+          const blend=THREE.MathUtils.clamp(.12+.68*terrainNoise(x,z,43)+.20*terrainNoise(x+37,z-19,97),0,1);
+          terrainTint.copy(dryEarth).lerp(grassTint,blend);
+          terrainTint.toArray(terrainColors,i*3);
+        }
+        terrainGeometry.setAttribute("color",new THREE.BufferAttribute(terrainColors,3));
+        const terrainMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1});
+        applySurfaceMaps(terrainMaterial,grassMaps,terrainExtent/12,.003);
+        const terrain=new THREE.Mesh(terrainGeometry,terrainMaterial);
+        terrain.position.y=-.155;terrain.receiveShadow=true;scene.add(terrain);
+        element.dataset.terrainAppearance="continuous-nonperiodic-land-cover";
         // Photo-informed courtyard: pale paving around irregular dry planting
         // islands. Local coordinates are illustrative; not surveyed boundaries.
         const plaza=box(19,.035,16,0,.005,0,paving);surfaces.push(plaza);
