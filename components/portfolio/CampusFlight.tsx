@@ -1332,16 +1332,27 @@ export function CampusFlight({
               !Array.isArray(dem.elevations)||dem.elevations.length!==441||dem.elevations.some(h=>!Number.isFinite(h)||h< -100||h>3000))return;
             const size=dem.size,extent=(size-1)*dem.step;
             const centerElevation=dem.elevations[Math.floor(size*size/2)];
-            const geo=new THREE.PlaneGeometry(extent,extent,size-1,size-1);
+            // Subdivide the regional visual mesh, interpolating the existing
+            // 300 m samples without inventing additional measured elevations.
+            const subdivisions=(size-1)*4;
+            const sample=(x:number,z:number)=>{
+              const u=THREE.MathUtils.clamp((x+extent/2)/dem.step,0,size-1);
+              const v=THREE.MathUtils.clamp((z+extent/2)/dem.step,0,size-1);
+              const i=Math.min(size-2,Math.floor(u)),j=Math.min(size-2,Math.floor(v));
+              const a=THREE.MathUtils.lerp(dem.elevations[j*size+i],dem.elevations[j*size+i+1],u-i);
+              const b=THREE.MathUtils.lerp(dem.elevations[(j+1)*size+i],dem.elevations[(j+1)*size+i+1],u-i);
+              return THREE.MathUtils.lerp(a,b,v-j);
+            };
+            const geo=new THREE.PlaneGeometry(extent,extent,subdivisions,subdivisions);
             geo.rotateX(-Math.PI/2);
             const pos=geo.getAttribute("position"),colors=new Float32Array(pos.count*3);
-            const nearColor=new THREE.Color(0x85866e),farColor=new THREE.Color(0xa6b2b5),tint=new THREE.Color();
+            const nearColor=new THREE.Color(0x7d8267),farColor=new THREE.Color(0x8d9da2),tint=new THREE.Color();
             for(let i=0;i<pos.count;i++){
               const x=pos.getX(i),z=pos.getZ(i),r=Math.hypot(x,z);
               // Plane rows run north to south after the X rotation.
               // Flatten and blend the inner 350–950 m to avoid altering campus geometry.
               const blend=THREE.MathUtils.smoothstep(r,350,950);
-              const h=dem.elevations[i]-centerElevation;
+              const h=sample(x,z)-centerElevation;
               pos.setY(i,-.45+blend*h);
               tint.copy(nearColor).lerp(farColor,THREE.MathUtils.smoothstep(r,700,3900)*.75);
               tint.toArray(colors,i*3);
@@ -1354,6 +1365,7 @@ export function CampusFlight({
             scene.add(land);
             camera.far=Math.max(camera.far,6500);camera.updateProjectionMatrix();
             element.dataset.regionalTerrain="srtm30m-300m-sampled-visual";
+            element.dataset.regionalMesh="bilinear-75m-visual-grid";
             refreshStatic();
           }).catch(()=>{if(!disposed)element.dataset.regionalTerrain="unavailable";});
         // Photo-informed courtyard: pale paving around irregular dry planting
