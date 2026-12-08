@@ -665,3 +665,5 @@ body:has(.pg-opening-cover),body:has(.pg-campus-flight){overflow:hidden}
 .pg-flight-console button,.pg-flight-console>button:last-child{background:#343c40;color:#f0f1ed;border-color:#687174;font-weight:500;}
 .pg-flight-console button[aria-pressed=true]{background:#e2e4df;color:#22292b;}
 @media(max-width:600px){.pg-campus-flight .pg-campus-caption,.pg-opening-cover .pg-campus-flight .pg-campus-caption{padding:16px 18px;background:linear-gradient(0deg,#171d20ed,#171d207a);gap:5px;}.pg-campus-flight .pg-campus-caption>strong{font-size:21px;}.pg-campus-flight .pg-campus-caption>p{font-size:12px;}}
+
+.pg-flight-sensor{display:grid;gap:5px;padding:7px 0;border-block:1px solid #596164;}.pg-flight-sensor>span{font-size:10px;font-weight:600;letter-spacing:.08em;color:#d1d5d3;}.pg-flight-sensor>small{font-size:10px;line-height:1.35;}.pg-flight-sensor .pg-flight-views button{min-width:0;padding-inline:3px;}
