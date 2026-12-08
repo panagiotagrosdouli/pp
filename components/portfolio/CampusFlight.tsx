@@ -1179,17 +1179,38 @@ export function CampusFlight({
                   if(pixels.data[i+3]>200){valid++;min=Math.min(min,lum);max=Math.max(max,lum);}
                   const x=(col+.5-meta.size/2)*10,z=(row+.5-meta.size/2)*10;
                   const edge=meta.extent/2-Math.max(Math.abs(x),Math.abs(z));
-                  const fade=THREE.MathUtils.smoothstep(edge,0,80)*THREE.MathUtils.smoothstep(Math.hypot(x,z),85,145);
+                  const fade=THREE.MathUtils.smoothstep(edge,10,80)*THREE.MathUtils.smoothstep(Math.hypot(x,z),85,145);
                   pixels.data[i+3]=Math.round(pixels.data[i+3]*fade*.92);
                 }
                 if(valid<meta.size*meta.size*.9||max-min<15)throw Error("Empty or invalid satellite image");
                 ctx.putImageData(pixels,0,0);
                 const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
                 texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-                const geo=new THREE.PlaneGeometry(meta.extent,meta.extent);geo.rotateX(-Math.PI/2);
-                const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:texture,transparent:true,depthWrite:false,roughness:1}));
-                mesh.position.set(3,-.15,-10);mesh.receiveShadow=true;mesh.name="ESA WorldCover Sentinel-2 2021 RGB composite (visual context)";
-                scene.add(mesh);element.dataset.sentinelGround="worldcover-sentinel2-2021-10m";
+                // Blend the RGB into the existing opaque terrain material,
+                // rather than adding a second nearly coplanar transparent mesh.
+                // PlaneGeometry u increases east and v increases north.
+                const repeat=terrainExtent/meta.extent;
+                texture.wrapS=texture.wrapT=THREE.ClampToEdgeWrapping;
+                texture.repeat.set(repeat,repeat);
+                texture.offset.set(.5-.5*repeat-3/meta.extent,.5-.5*repeat-10/meta.extent);
+                texture.needsUpdate=true;
+                terrainMaterial.map=texture;
+                terrainMaterial.onBeforeCompile=shader=>{
+                  // Retain vertex-color ground outside the satellite alpha mask.
+                  // The stock map_fragment would multiply RGB AND material alpha.
+                  shader.fragmentShader=shader.fragmentShader
+                    .replace("#include <map_fragment>","")
+                    .replace("#include <color_fragment>",`#include <color_fragment>
+                      #ifdef USE_MAP
+                        vec4 satelliteSample = texture2D(map, vMapUv);
+                        diffuseColor.rgb = mix(diffuseColor.rgb, satelliteSample.rgb, satelliteSample.a);
+                      #endif`);
+                };
+                terrainMaterial.customProgramCacheKey=()=>"sentinel-opaque-alpha-blend-v1";
+                terrainMaterial.needsUpdate=true;
+                terrain.name="ESA WorldCover Sentinel-2 2021 RGB composite (visual context)";
+                element.dataset.sentinelGround="worldcover-sentinel2-2021-10m";
+                element.dataset.sentinelBlend="opaque-terrain-material";
                 refreshStatic();
               }catch{element.dataset.sentinelGround="unavailable";}
               finally{raw.dispose();}
