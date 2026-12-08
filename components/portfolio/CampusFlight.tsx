@@ -1030,6 +1030,41 @@ export function CampusFlight({
         const terrain=new THREE.Mesh(terrainGeometry,terrainMaterial);
         terrain.position.y=-.155;terrain.receiveShadow=true;scene.add(terrain);
         element.dataset.terrainAppearance="continuous-nonperiodic-land-cover";
+        // Optional SRTM v3 elevation samples around the real ECE coordinates.
+        // Only the distant visual context uses these elevations. The campus
+        // foreground stays level for the existing synthetic robotics experiment.
+        element.dataset.regionalTerrain="unavailable";
+        void fetch(basePath+"/media/duth-regional-elevation.json",{signal:footprintAbort.signal})
+          .then(response=>{if(!response.ok)throw Error("regional elevation unavailable");return response.json();})
+          .then((dem:{source:string;size:number;step:number;lat:number;lon:number;elevations:number[]})=>{
+            if(disposed||dem.source!=="srtm30m"||dem.size!==21||dem.step!==300||dem.lat!==41.13966||dem.lon!==24.91409||
+              !Array.isArray(dem.elevations)||dem.elevations.length!==441||dem.elevations.some(h=>!Number.isFinite(h)||h< -100||h>3000))return;
+            const size=dem.size,extent=(size-1)*dem.step;
+            const centerElevation=dem.elevations[Math.floor(size*size/2)];
+            const geo=new THREE.PlaneGeometry(extent,extent,size-1,size-1);
+            geo.rotateX(-Math.PI/2);
+            const pos=geo.getAttribute("position"),colors=new Float32Array(pos.count*3);
+            const nearColor=new THREE.Color(0x85866e),farColor=new THREE.Color(0xa6b2b5),tint=new THREE.Color();
+            for(let i=0;i<pos.count;i++){
+              const x=pos.getX(i),z=pos.getZ(i),r=Math.hypot(x,z);
+              // Plane rows run north to south after the X rotation.
+              // Flatten and blend the inner 350–950 m to avoid altering campus geometry.
+              const blend=THREE.MathUtils.smoothstep(r,350,950);
+              const h=dem.elevations[i]-centerElevation;
+              pos.setY(i,-.45+blend*h);
+              tint.copy(nearColor).lerp(farColor,THREE.MathUtils.smoothstep(r,700,3900)*.75);
+              tint.toArray(colors,i*3);
+            }
+            pos.needsUpdate=true;geo.computeVertexNormals();
+            geo.setAttribute("color",new THREE.BufferAttribute(colors,3));
+            const land=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,fog:false}));
+            land.name="SRTM regional elevation context (coarse; visual only)";
+            land.position.set(3,0,-10);
+            scene.add(land);
+            camera.far=Math.max(camera.far,6500);camera.updateProjectionMatrix();
+            element.dataset.regionalTerrain="srtm30m-300m-sampled-visual";
+            refreshStatic();
+          }).catch(()=>{if(!disposed)element.dataset.regionalTerrain="unavailable";});
         // Photo-informed courtyard: pale paving around irregular dry planting
         // islands. Local coordinates are illustrative; not surveyed boundaries.
         const plaza=box(19,.035,16,0,.005,0,paving);surfaces.push(plaza);
