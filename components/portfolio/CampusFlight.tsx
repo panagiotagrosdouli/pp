@@ -158,6 +158,7 @@ export function CampusFlight({
   const chooseFlightCamera=(mode:string)=>{cameraRef.current=mode;setFlightCamera(mode);};
   const takeControl=()=>{pilotRef.current=true;setPilot(true);setShowFlightStory(false);flightKeys.current.clear();if(sensorViewRef.current==="auto")selectSensorView("camera");};
   const viewCampus=()=>{takeControl();chooseFlightCamera("campus");};
+  const viewOblique=()=>{takeControl();selectSensorView("camera");chooseFlightCamera("oblique");};
   const freeOrbit=useRef({yaw:0,pitch:0.45});
   const orbitDrag=useRef<{x:number;y:number}|null>(null);
   const photoSrc=(process.env.GITHUB_ACTIONS==="true"?"/pp":"")+"/media/duth-campus-2026.jpg";
@@ -2198,12 +2199,19 @@ export function CampusFlight({
         else if(mode==="right")pilotOrbit=-pilotYaw;
         else if(mode==="free")pilotOrbit=freeOrbit.current.yaw;
         else pilotOrbit=Math.PI/2-pilotYaw;
-        if(mode==="campus"&&mappedReady){
-          const distance=campusFrameDistance(campusOverviewRadius,camera.fov,camera.aspect);
+        if((mode==="campus"||mode==="oblique")&&mappedReady){
+          const distance=campusFrameDistance(campusOverviewRadius,camera.fov,camera.aspect)*(mode==="oblique"?1.12:1);
           const requiredFar=distance+campusOverviewRadius*3;
           if(camera.far<requiredFar){camera.far=requiredFar;camera.updateProjectionMatrix();}
-          cameraGoal.set(campusOverview.x,campusOverview.y+distance,campusOverview.z+.01);
-        }else if(mode==="top"||mode==="campus")cameraGoal.set(drone.position.x,drone.position.y+Math.max(15,mappedReady?flightLimit*.85:15),drone.position.z+.01);
+          if(mode==="oblique"){
+            // East-southeast looking toward the courtyard and western connector.
+            // This reproducible inspection view is not a calibrated photo pose.
+            const elevation=THREE.MathUtils.degToRad(26),azimuth=THREE.MathUtils.degToRad(20);
+            cameraGoal.set(campusOverview.x+distance*Math.cos(elevation)*Math.cos(azimuth),campusOverview.y+distance*Math.sin(elevation),campusOverview.z+distance*Math.cos(elevation)*Math.sin(azimuth));
+            // Rise clear of the roof before a long horizontal transition.
+            if(camera.position.y<campusFramingBounds.max.y+5)cameraGoal.set(camera.position.x,campusFramingBounds.max.y+8,camera.position.z);
+          }else cameraGoal.set(campusOverview.x,campusOverview.y+distance,campusOverview.z+.01);
+        }else if(mode==="top"||mode==="campus"||mode==="oblique")cameraGoal.set(drone.position.x,drone.position.y+Math.max(15,mappedReady?flightLimit*.85:15),drone.position.z+.01);
         else if(mode==="onboard")cameraGoal.set(drone.position.x,drone.position.y+.35,drone.position.z);
         else {
           const pitch=mode==="free"?freeOrbit.current.pitch:0.42;
@@ -2214,7 +2222,7 @@ export function CampusFlight({
         // Existing swept collision checks still constrain the final camera position.
         if(cameraClear(cameraGoal))camera.position.lerp(cameraGoal,1-Math.exp(-(mode==="onboard"?7:3.5)*dt));
         if(mode==="onboard")cinematicLook.set(drone.position.x-Math.sin(pilotYaw)*10,drone.position.y-.8,drone.position.z-Math.cos(pilotYaw)*10);
-        else if(mode==="campus"&&mappedReady)cinematicLook.copy(campusOverview);
+        else if((mode==="campus"||mode==="oblique")&&mappedReady)cinematicLook.copy(campusOverview);
         else cinematicLook.copy(drone.position);
         previousAim.copy(camera.quaternion);
         if(camera.position.distanceToSquared(cinematicLook)>.0001){
@@ -2222,8 +2230,9 @@ export function CampusFlight({
           camera.quaternion.slerp(previousAim,Math.exp(-(mode==="onboard"?9:5)*dt));
         }
         cinematicTarget.copy(cinematicLook);
-        element.dataset.flightCamera=mode==="campus"&&mappedReady?"campus-overview":mode;
-        element.closest(".pg-campus-flight")?.setAttribute("data-camera-composition",mode==="campus"&&mappedReady?"campus-overview":"aircraft-follow");
+        element.dataset.flightCamera=mappedReady&&mode==="campus"?"campus-overview":mappedReady&&mode==="oblique"?"campus-oblique":mode;
+        element.closest(".pg-campus-flight")?.setAttribute("data-camera-composition",mappedReady&&mode==="campus"?"campus-overview":mappedReady&&mode==="oblique"?"campus-oblique":"aircraft-follow");
+        element.dataset.inspectionSettled=String(mode==="oblique"&&mappedReady&&camera.position.distanceTo(cameraGoal)<.35&&camera.position.y>campusFramingBounds.max.y+8);
         element.dataset.flightControl="manual";
       } else if (introMode.current) {
         lastManualCameraMode="";
@@ -2328,7 +2337,7 @@ export function CampusFlight({
       element.dataset.collisionFrames = String(collisionFrames);
       renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled&&now-lastShadowUpdate>=(reducedResolution?4000:100);
       if(renderer.shadowMap.needsUpdate)lastShadowUpdate=now;
-      if(introMode.current&&mappedReady&&element.dataset.flightCamera==="campus-overview"){
+      if(introMode.current&&mappedReady&&(element.dataset.flightCamera==="campus-overview"||element.dataset.flightCamera==="campus-oblique")){
         camera.updateMatrixWorld(true);
         let maxX=0,maxY=0,allInFront=true;
         for(const x of [campusFramingBounds.min.x,campusFramingBounds.max.x])
@@ -2449,6 +2458,7 @@ export function CampusFlight({
           <small>{sensorView==="camera"?"Scene only · sampling continues":sensorView==="points"?"Synthetic LiDAR returns · height-coloured":sensorView==="scan"?"Synthetic returns and measurement rays":"Overlays follow the flight sequence"}</small>
         </div>
         <button type="button" aria-pressed={pilot&&flightCamera==="campus"} onClick={viewCampus}>ECE buildings A &amp; B · overhead view</button>
+        <button type="button" aria-pressed={pilot&&flightCamera==="oblique"} onClick={viewOblique}>ECE · oblique aerial view</button>
         {!pilot ? <button type="button" onClick={takeControl}>Explore campus · Fly the drone</button> : <>
           <strong>MANUAL FLIGHT</strong><span className="pg-flight-readout" aria-live="off">{flightHud}</span>
           <button type="button" aria-pressed={showFlightStory} onClick={()=>setShowFlightStory(value=>!value)}>{showFlightStory?"Hide story":"Show story"}</button>
