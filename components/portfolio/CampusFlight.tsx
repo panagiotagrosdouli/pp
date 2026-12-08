@@ -832,9 +832,12 @@ export function CampusFlight({
         const facadeGroup=new THREE.Group();
         facadeGroup.name="ECE reference-inspired architectural elevations";
         scene.add(facadeGroup);distantCampusGroups.push(facadeGroup);
-        const glazing=new THREE.MeshPhysicalMaterial({color:0x666f70,metalness:.10,roughness:.38,clearcoat:.13,clearcoatRoughness:.42,envMapIntensity:.45});
-        const recessMat=material(0x353c3e,.05,.79);
-        const frameMat=material(0x55595a,.45,.48);
+        const glazing=new THREE.MeshPhysicalMaterial({color:0x819297,metalness:.04,roughness:.29,clearcoat:.22,clearcoatRoughness:.33,envMapIntensity:.72});
+        // Illustrative variation in reflected sky and interior shading, not surveyed glazing types.
+        const shadedGlazing=glazing.clone();shadedGlazing.color.set(0x687579);shadedGlazing.roughness=.44;
+        const brightGlazing=glazing.clone();brightGlazing.color.set(0x9ca9aa);brightGlazing.roughness=.34;
+        const recessMat=material(0x666967,.02,.88);
+        const frameMat=material(0x8b8e88,.32,.54);
         const slabMat=material(0xddd9ce,0,.92);
         const plinthMat=material(0xaaa79e,0,.91);
         const columnMat=material(0x9e5945,.02,.85);
@@ -866,7 +869,7 @@ export function CampusFlight({
           // Bay dimensions are estimated, not measured from an elevation.
           const count=Math.max(1,Math.floor(length/2.5));
           const pitch=length/count;
-          const frameWidth=Math.min(.075,pitch*.045);
+          const frameWidth=Math.min(.055,pitch*.033);
           const gasketMat=recessMat;
           for(const y of ECE_ELEVATION.windowCenters){
             for(let j=0;j<count;j++){
@@ -874,10 +877,13 @@ export function CampusFlight({
               const px=cx+tx*u,pz=cz+tz*u;
               const part=(w:number,h:number,d:number,along:number,vertical:number,out:number,mat:THREE.Material)=>addPanel(w,h,d,px+tx*along+nx*out,y+vertical,pz+tz*along+nz*out,angle,mat);
               const w=pitch*.78,h=1.48;
-              // Dark backing, individually framed twin panes and sill.
+              // Vary window shading by bay, preserving the documented floor rhythm.
+              const bayHash=(Math.imul(i+1,73856093)^Math.imul(j+1,19349663)^Math.imul(Math.round(y*100),83492791))>>>0;
+              const windowMat=bayHash%11===0?brightGlazing:bayHash%5===0?shadedGlazing:glazing;
+              // Recessed backing, individually framed twin panes and sill.
               part(w+.13,h+.14,.035,0,0,.03,recessMat);
               for(const sign of [-1,1]){
-                part(w/2-frameWidth*1.6,h-frameWidth*2,.035,sign*w/4,0,.055,glazing);
+                part(w/2-frameWidth*1.6,h-frameWidth*2,.035,sign*w/4,0,.055,windowMat);
                 part(frameWidth,h+.08,.09,sign*(w/2+.015),0,.085,frameMat);
                 part(w+.08,frameWidth,.09,0,sign*(h/2+.025),.085,frameMat);
                 part(frameWidth*.35,h-frameWidth*2,.025,sign*(w/2-frameWidth),0,.076,gasketMat);
@@ -891,7 +897,7 @@ export function CampusFlight({
         }
         // Batch all architectural panels by material for inexpensive draw calls.
         const transform=new THREE.Object3D();
-        for(const mat of [glazing,recessMat,frameMat,slabMat,plinthMat]){
+        for(const mat of [glazing,shadedGlazing,brightGlazing,recessMat,frameMat,slabMat,plinthMat]){
           const batch=panels.filter(p=>p.mat===mat);
           if(!batch.length)continue;
           const instanced=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,batch.length);
@@ -900,7 +906,8 @@ export function CampusFlight({
             // Fixed, subtle variation between panes and facade elements; no flicker.
             const variation=(Math.sin(p.x*19.73+p.z*31.17+p.y*7.31)*43758.5453);
             const shade=variation-Math.floor(variation);
-            const factor=mat===glazing?.78+shade*.22:.94+shade*.06;
+            const isGlass=mat===glazing||mat===shadedGlazing||mat===brightGlazing;
+            const factor=isGlass?.90+shade*.10:.97+shade*.03;
             tint.setRGB(factor,factor,factor);instanced.setColorAt(i,tint);
             transform.position.set(p.x,p.y,p.z);transform.rotation.set(0,p.angle,0);
             transform.scale.set(p.width,p.height,p.depth);transform.updateMatrix();instanced.setMatrixAt(i,transform.matrix);
