@@ -1,9 +1,11 @@
+import {ekfSlam} from './ekfSlam';
 import {quadrotor,planGrid,navigationObstacles} from './advancedDynamics';
 // SI units. Synthetic experiments, not calibrated hardware or trained AI.
 export type Sample = {t:number;x:number;y:number;value:number};
-export type Mode = 'flight'|'trajectory'|'optical'|'arm'|'lidar'|'localization'|'inverse'|'ber'|'quadrotor'|'navigation';
+export type Mode = 'flight'|'trajectory'|'optical'|'arm'|'lidar'|'localization'|'inverse'|'ber'|'quadrotor'|'navigation'|'slam';
 export function experiment(mode:Mode,p:number):Sample[]{
  const out:Sample[]=[];
+ if(mode==='slam')return ekfSlam(p).map(s=>({t:s.t,x:s.t,y:s.error,value:s.positionSigma}));
  if(mode==='quadrotor')return quadrotor(p).map(s=>({t:s.t,x:s.t,y:s.position[2],value:s.position[0]}));
  if(mode==='navigation')return planGrid(11,11,[0,0],[10,10],navigationObstacles(p)).map(([x,y],i)=>({t:i,x,y,value:i}));
  if(mode==='localization')return localization(p);
