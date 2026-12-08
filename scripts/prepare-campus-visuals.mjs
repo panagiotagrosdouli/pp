@@ -33,6 +33,8 @@ async function optional(key,work){
 }
 const files=id=>get("https://api.polyhaven.com/files/"+id).then(response=>response.json());
 const concrete=files("concrete_wall_004").catch(()=>null);
+const asphalt=files("asphalt_02").catch(()=>null);
+const paving=files("concrete_pavement_02").catch(()=>null);
 // The file API does not guarantee that each map is offered as JPEG.
 // Preserve the actual file extension and try the available 1K variants.
 async function texture(asset,keys,stem){
@@ -52,10 +54,15 @@ async function texture(asset,keys,stem){
 const results=await Promise.all([
  optional("sky",async()=>save((await files("kloppenheim_03_puresky")).hdri?.["1k"]?.hdr,"campus_daylight_1k.hdr")),
  optional("concreteColor",async()=>texture(await concrete,["diff","diffuse","albedo","basecolor","base_color"],"campus_concrete_diff_1k")),
- optional("concreteNormal",async()=>texture(await concrete,["nor_gl"],"campus_concrete_normal_1k"))
+ optional("concreteNormal",async()=>texture(await concrete,["nor_gl"],"campus_concrete_normal_1k")),
+ ...[["asphalt",asphalt],["paving",paving]].flatMap(([kind,asset])=>[
+  optional(kind+"Color",async()=>texture(await asset,["diff","diffuse","albedo"],"campus_"+kind+"_diff_1k")),
+  optional(kind+"Normal",async()=>texture(await asset,["nor_gl"],"campus_"+kind+"_normal_1k")),
+  optional(kind+"Rough",async()=>texture(await asset,["rough","roughness"],"campus_"+kind+"_rough_1k"))
+ ])
 ]);
 const manifest=Object.fromEntries(results.filter(([,value])=>value));
-for(const file of ["campus_daylight_1k.hdr",...["diff","normal"].flatMap(kind=>["jpg","png","webp"].map(ext=>"campus_concrete_"+kind+"_1k."+ext))]){
+for(const file of ["campus_daylight_1k.hdr",...["concrete","asphalt","paving"].flatMap(surface=>["diff","normal","rough"].flatMap(kind=>["jpg","png","webp"].map(ext=>"campus_"+surface+"_"+kind+"_1k."+ext)))]){
  if(!Object.values(manifest).includes(file))await rm(join(dir,file),{force:true});
 }
 await writeFile(join(dir,"campus-visual-assets.json"),JSON.stringify(manifest,null,2)+"\n");
