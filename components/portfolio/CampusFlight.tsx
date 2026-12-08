@@ -209,7 +209,7 @@ export function CampusFlight({
     }));
     sky.scale.setScalar(100);sky.frustumCulled=false;sky.renderOrder=-100;scene.add(sky);
     let environmentTexture: THREE.DataTexture | undefined;
-    type VisualAssets = {sky?:string; concreteColor?:string; concreteNormal?:string};
+    type VisualAssets = {sky?:string; concreteColor?:string; concreteNormal?:string; asphaltColor?:string; asphaltNormal?:string; asphaltRough?:string; pavingColor?:string; pavingNormal?:string; pavingRough?:string};
     const visualAssets:Promise<VisualAssets> = fetch(basePath+"/env/campus-visual-assets.json")
       .then(response=>response.ok?response.json() as Promise<VisualAssets>:{}).catch(()=>({}));
     element.dataset.environmentReady = "loading";
@@ -259,6 +259,41 @@ export function CampusFlight({
 
     const material = (color: number, metalness = 0, roughness = 0.7) =>
       new THREE.MeshStandardMaterial({ color, metalness, roughness });
+    // Build-time photographic PBR maps. Each target has its own UV transform.
+    // Keep procedural fallback if any optional asset is missing.
+    const photoSurface=(kind:"asphalt"|"paving"|"painted",targets:{mat:THREE.MeshStandardMaterial;repeatX:number;repeatY:number}[])=>{
+      void visualAssets.then(assets=>{
+        if(disposed)return;
+        const names: [keyof VisualAssets,"map"|"normalMap"|"roughnessMap"][]=kind==="painted"
+          ?[["concreteNormal","normalMap"]]:kind==="asphalt"
+          ?[["asphaltColor","map"],["asphaltNormal","normalMap"],["asphaltRough","roughnessMap"]]
+          :[["pavingColor","map"],["pavingNormal","normalMap"],["pavingRough","roughnessMap"]];
+        const loaded=new Set<string>();
+        const loader=new THREE.TextureLoader();
+        for(const [key,slot] of names){
+          const name=assets[key];if(!name)continue;
+          loader.load(basePath+"/env/"+name,source=>{
+            if(disposed){source.dispose();return;}
+            source.colorSpace=slot==="map"?THREE.SRGBColorSpace:THREE.NoColorSpace;
+            source.wrapS=source.wrapT=THREE.RepeatWrapping;
+            source.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+            for(const {mat,repeatX,repeatY} of targets){
+              const texture=source.clone();texture.repeat.set(repeatX,repeatY);texture.needsUpdate=true;
+              // Some existing fallback maps are shared; do not dispose them here.
+              mat[slot]=texture;
+              if(slot==="map")mat.color.set(0xdcdcd7);
+              if(slot==="normalMap"){mat.normalScale.setScalar(kind==="painted"?.12:.42);mat.bumpMap=null;}
+              if(slot==="roughnessMap")mat.roughness=1;
+              mat.needsUpdate=true;
+            }
+            source.dispose();loaded.add(slot);
+            element.dataset[kind+"Pbr"]=Array.from(loaded).sort().join("+");
+            refreshStatic();
+          });
+        }
+      });
+    };
+    const vegetationWind={value:0};
     const concrete = material(0xf0f0eb, 0, 0.96);
     const roof = material(0xa6a59d, 0, 0.96);
     const road = material(0x646461, 0, 0.96);
@@ -716,6 +751,7 @@ export function CampusFlight({
         // its dark diffuse texture across the large painted building surfaces.
         const paintedWall=material(0xeceee9,0,.89);
         paintedWall.envMapIntensity=.65;
+        photoSurface("painted",[{mat:paintedWall,repeatX:5,repeatY:5}]);
         const mappedRoof=material(0xc8cdcb,0,.94);
         applySurfaceMaps(mappedRoof,concreteMaps,3,.002);
         // Keep only the fine relief; a dark aggregate albedo obscures the
@@ -842,7 +878,8 @@ export function CampusFlight({
         element.dataset.amphitheatreRoofCount=String(amphitheatreCount);
         element.dataset.roofGeometry="photo-referenced-unmeasured";
         const supportMat=material(0x456b56,.20,.68);
-        const bridgeWindowMat=material(0x38474c,.22,.33);
+        const bridgeWindowMat=new THREE.MeshPhysicalMaterial({color:0x66777e,metalness:.08,roughness:.25,clearcoat:.32,clearcoatRoughness:.24,envMapIntensity:1.05});
+        const bridgeFrameMat=material(0xb5b7b2,.26,.56);
         const direction=new THREE.Vector2(axis.y,-axis.x).multiplyScalar(westSign);
         const angle=Math.atan2(axis.y,axis.x);
         const bridgeWidth=Math.min(Math.abs(across(vertices[outerStart])),Math.abs(across(vertices[outerEnd])));
@@ -879,11 +916,25 @@ export function CampusFlight({
             support.updateWorldMatrix(true,false);registerObstacle("connector-support",support);surfaces.push(support);
             groundPolygons.push([[-.08,-.08],[.08,-.08],[.08,.08],[-.08,.08]].map(([dx,dz])=>{const p=sceneToMap(q.x+dx,-q.y+dz);return [p.x,p.y] as const;}));
           }
-          for(const offset of [-.04,bridgeWidth+.04]){
-            const q=p.clone().addScaledVector(direction,offset);
-            const win=box(.54,1.85,.07,q.x,4.85,-q.y,bridgeWindowMat,buildingGroup);win.rotation.y=angle;win.updateWorldMatrix(true,false);
+        }
+        // A regular horizontal band of glazing on the elevated passage.
+        // This is a photo-informed facade treatment, not measured window positions.
+        const bridgeBays=Math.max(1,Math.floor((span-1.6)/1.45));
+        const bayWidth=(span-1.6)/bridgeBays;
+        if(bayWidth>.16)for(const offset of [-.065,bridgeWidth+.065]){
+          for(let k=0;k<bridgeBays;k++){
+            const t=.8+(k+.5)*bayWidth;
+            const q=bridgeStart.clone().addScaledVector(axis,t).addScaledVector(direction,offset);
+            const win=box(bayWidth-.055,1.12,.08,q.x,4.95,-q.y,bridgeWindowMat,buildingGroup);
+            win.rotation.y=angle;win.castShadow=false;win.updateWorldMatrix(true,false);
+          }
+          for(const y of [4.36,5.54]){
+            const q=bridgeStart.clone().addScaledVector(axis,span/2).addScaledVector(direction,offset);
+            const rail=box(span-1.6,.055,.10,q.x,y,-q.y,bridgeFrameMat,buildingGroup);
+            rail.rotation.y=angle;rail.updateWorldMatrix(true,false);
           }
         }
+        element.dataset.connectorGlazing="illustrative-ribbon";
         element.dataset.connectorGeometry="photo-referenced-elevated-approximation";
         element.dataset.slamFootprintCheck=routeFootprintOverlap?"route-overlaps-ground-mass":"no-sampled-route-overlap";
         // Reference-inspired facade treatment. The plan is mapped; glazing
@@ -891,7 +942,7 @@ export function CampusFlight({
         const facadeGroup=new THREE.Group();
         facadeGroup.name="ECE reference-inspired architectural elevations";
         scene.add(facadeGroup);distantCampusGroups.push(facadeGroup);
-        const glazing=new THREE.MeshPhysicalMaterial({color:0x819297,metalness:.04,roughness:.29,clearcoat:.22,clearcoatRoughness:.33,envMapIntensity:.72});
+        const glazing=new THREE.MeshPhysicalMaterial({color:0x819297,metalness:.03,roughness:.24,clearcoat:.35,clearcoatRoughness:.25,envMapIntensity:1.05});
         // Illustrative variation in reflected sky and interior shading, not surveyed glazing types.
         const shadedGlazing=glazing.clone();shadedGlazing.color.set(0x687579);shadedGlazing.roughness=.44;
         const brightGlazing=glazing.clone();brightGlazing.color.set(0x9ca9aa);brightGlazing.roughness=.34;
@@ -1031,6 +1082,16 @@ export function CampusFlight({
           for(const y of [1.1,2.1,3.1]){
             entryParts.push(entryBox(.12,.06,width-.5,x+.23,y,z,frameMat));
           }
+          // Visual-only door leaves, transom and paired handles; the existing
+          // entry envelope remains the only corresponding collision geometry.
+          const doorFrame=material(0x757b78,.45,.48);
+          const doorGlass=new THREE.MeshPhysicalMaterial({color:0x526469,roughness:.24,clearcoat:.35,envMapIntensity:1});
+          for(const sign of [-1,1]){
+            entryBox(.045,2.1,.78,x+.26,1.4,z+sign*.43,doorGlass);
+            entryBox(.09,2.18,.045,x+.31,1.4,z+sign*.84,doorFrame);
+            entryBox(.12,.32,.035,x+.39,1.28,z+sign*.13,doorFrame);
+          }
+          entryBox(.09,.065,1.72,x+.32,2.48,z,doorFrame);
           for(const part of entryParts){part.updateWorldMatrix(true,false);surfaces.push(part);}
           for(const part of [canopy,upper,lobby])registerObstacle("reference-entry-structure",part);
           for(const side of [-1,1]){
@@ -1094,6 +1155,8 @@ export function CampusFlight({
         // asphalt parking area along the outside of the western connector.
         // Recreate that relationship; stall dimensions and count are illustrative.
         const parkingLength=Math.max(0,span-5);
+        const asphaltTargets=[{mat:accessRoad.material,repeatX:6.2/3,repeatY:6.2/3},{mat:northRoadMat,repeatX:mainRoadLength/3,repeatY:6.4/3}];
+        element.dataset.illustrativeParkedCars="0";
         if(parkingLength>8){
           const parkingWidth=13.2,parkingOffset=bridgeWidth+1.6;
           const center=bridgeStart.clone().addScaledVector(axis,span/2).addScaledVector(direction,parkingOffset+parkingWidth/2);
@@ -1118,8 +1181,73 @@ export function CampusFlight({
           const markings=new THREE.BufferGeometry();
           markings.setAttribute("position",new THREE.Float32BufferAttribute(stripes,3));
           scene.add(new THREE.LineSegments(markings,new THREE.LineBasicMaterial({color:0xe1e0d7,transparent:true,opacity:.8})));
+          asphaltTargets.push({mat:parkingMat,repeatX:parkingLength/3,repeatY:parkingWidth/3});
+          // Representative parked compact cars, not mapped vehicles. Decorative
+          // and excluded from LiDAR and collision geometry by design.
+          const cars:{p:THREE.Vector2;yaw:number;color:number}[]=[];
+          const carColors=[0xd4d8d8,0x535c67,0x9ca2a3,0xe6e4dd,0x465b68,0x81706a];
+          for(let row=0;row<2;row++)for(let k=0;k<stalls;k++){
+            if((k+row*2)%4===1)continue;
+            const t=begin+(k+.5)*2.6;
+            const offset=parkingOffset+(row===0?2.3:parkingWidth-2.3);
+            cars.push({p:bridgeStart.clone().addScaledVector(axis,t).addScaledVector(direction,offset),
+              yaw:Math.atan2(direction.x,-direction.y)+row*Math.PI,color:carColors[(k+row*3)%carColors.length]});
+          }
+          if(cars.length){
+            const carGroup=new THREE.Group();carGroup.name="Illustrative parking occupancy (visual only)";
+            const transform=new THREE.Object3D(),tint=new THREE.Color();
+            const bodyMat=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.34,metalness:.24,clearcoat:.52,clearcoatRoughness:.25});
+            const glassMat=new THREE.MeshPhysicalMaterial({color:0x3e4d54,roughness:.21,metalness:.08,clearcoat:.4});
+            const tyreMat=material(0x222525,0,.98),rimMat=material(0xa6a7a4,.6,.43);
+            const lampMat=material(0xd8dcd9,.15,.3),tailMat=material(0x863a33,.12,.43);
+            // Rounded lower body and tapered cabin, shared across every car.
+            const profile=new THREE.Shape();
+            profile.moveTo(-1.83,.34);profile.lineTo(1.83,.34);profile.quadraticCurveTo(2.04,.34,2.04,.52);
+            profile.lineTo(1.94,.76);profile.quadraticCurveTo(1.84,.85,1.65,.85);
+            profile.lineTo(-1.68,.85);profile.quadraticCurveTo(-1.98,.82,-2.03,.60);
+            profile.quadraticCurveTo(-2.04,.34,-1.83,.34);
+            const bodyGeo=new THREE.ExtrudeGeometry(profile,{depth:1.64,bevelEnabled:true,bevelThickness:.055,bevelSize:.055,bevelSegments:1,curveSegments:4});
+            bodyGeo.translate(0,0,-.82);bodyGeo.rotateY(-Math.PI/2);
+            const cabinProfile=new THREE.Shape();
+            cabinProfile.moveTo(-1.32,.82);cabinProfile.lineTo(1.12,.82);cabinProfile.lineTo(.64,1.42);cabinProfile.lineTo(-.70,1.42);cabinProfile.closePath();
+            const cabinGeo=new THREE.ExtrudeGeometry(cabinProfile,{depth:1.43,bevelEnabled:true,bevelThickness:.025,bevelSize:.025,bevelSegments:1,curveSegments:2});
+            cabinGeo.translate(0,0,-.715);cabinGeo.rotateY(-Math.PI/2);
+            const body=new THREE.InstancedMesh(bodyGeo,bodyMat,cars.length);
+            const cabin=new THREE.InstancedMesh(cabinGeo,glassMat,cars.length);
+            const roofTop=new THREE.InstancedMesh(new THREE.BoxGeometry(1.38,.065,1.34),bodyMat,cars.length);
+            const wheel=new THREE.InstancedMesh(new THREE.CylinderGeometry(.31,.31,.21,12),tyreMat,cars.length*4);
+            const rim=new THREE.InstancedMesh(new THREE.CylinderGeometry(.19,.19,.04,10),rimMat,cars.length*4);
+            const head=new THREE.InstancedMesh(new THREE.BoxGeometry(.37,.13,.06),lampMat,cars.length*2);
+            const tail=new THREE.InstancedMesh(new THREE.BoxGeometry(.34,.13,.06),tailMat,cars.length*2);
+            const local=new THREE.Vector3(),rotation=new THREE.Quaternion(),aroundY=new THREE.Vector3(0,1,0);
+            cars.forEach((car,i)=>{
+              rotation.setFromAxisAngle(aroundY,car.yaw);
+              const place=(mesh:THREE.InstancedMesh,index:number,x:number,y:number,z:number,roll=0)=>{
+                local.set(x,y,z).applyQuaternion(rotation);
+                transform.position.set(car.p.x+local.x,.065+local.y,-car.p.y+local.z);
+                transform.rotation.set(0,car.yaw,0);if(roll)transform.rotateZ(roll);
+                transform.scale.set(1,1,1);transform.updateMatrix();mesh.setMatrixAt(index,transform.matrix);
+              };
+              place(body,i,0,0,0);place(cabin,i,0,0,0);place(roofTop,i,0,1.43,-.03);
+              tint.setHex(car.color);body.setColorAt(i,tint);roofTop.setColorAt(i,tint);
+              for(let j=0;j<4;j++){
+                const side=j%2===0?-1:1,axle=j<2?-1:1;
+                place(wheel,i*4+j,side*.80,.30,axle*1.25,Math.PI/2);
+                place(rim,i*4+j,side*.92,.30,axle*1.25,Math.PI/2);
+              }
+              for(let j=0;j<2;j++){const x=j===0?-.57:.57;place(head,i*2+j,x,.64,2.035);place(tail,i*2+j,x,.64,-2.035);}
+            });
+            for(const mesh of [body,cabin,roofTop,wheel,rim,head,tail]){
+              mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+              mesh.computeBoundingSphere();mesh.receiveShadow=true;mesh.castShadow=mesh===body;carGroup.add(mesh);
+            }
+            scene.add(carGroup);distantCampusGroups.push(carGroup);
+            element.dataset.illustrativeParkedCars=String(cars.length);
+          }
           element.dataset.parkingGeometry="official-photo-informed-unmeasured";
         }
+        photoSurface("asphalt",asphaltTargets);
+        photoSurface("paving",[{mat:paving,repeatX:19/1.8,repeatY:16/1.8}]);
         element.dataset.roadGeometry="study-guide-schematic";
         element.dataset.facadeGeometry="layered-window-assemblies-unmeasured";
         const groundExtent=Math.max(160,bounds.getSize(new THREE.Vector2()).length()*2.5+40);
@@ -1398,6 +1526,19 @@ export function CampusFlight({
         coverGeometry.setAttribute("position",new THREE.Float32BufferAttribute([-.045,0,0,.045,0,0,.012,.22,0,0,0,-.045,0,0,.045,0,.18,.012],3));
         coverGeometry.computeVertexNormals();
         const coverMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,side:THREE.DoubleSide});
+        // Small GPU-only wind displacement; no per-instance CPU updates and
+        // no changes to physical obstacles or LiDAR. Respect reduced motion.
+        coverMaterial.onBeforeCompile=shader=>{
+          shader.uniforms.uCampusWind=vegetationWind;
+          shader.vertexShader="uniform float uCampusWind;\n"+shader.vertexShader.replace("#include <begin_vertex>",`#include <begin_vertex>
+            #ifdef USE_INSTANCING
+              float phase = instanceMatrix[3].x * 0.71 + instanceMatrix[3].z * 0.53;
+              transformed.x += 0.035 * sin(uCampusWind * 1.65 + phase) * pow(clamp(position.y / 0.22, 0.0, 1.0), 2.0);
+              transformed.z += 0.02 * sin(uCampusWind * 1.21 + phase) * clamp(position.y / 0.22, 0.0, 1.0);
+            #endif`);
+        };
+        coverMaterial.customProgramCacheKey=()=>"campus-low-cover-wind-v1";
+        element.dataset.vegetationMotion="decorative-gpu-wind";
         const cover=new THREE.InstancedMesh(coverGeometry,coverMaterial,720);
         const blade=new THREE.Object3D(),bladeColor=new THREE.Color();
         let coverCount=0,seed=1337;
@@ -1970,6 +2111,8 @@ export function CampusFlight({
     let lastFlightFrame = 0;
     let lastRenderFrame = 0;
     let slowFrames = 0;
+    let fastFrames=0;
+    const nativeRatio=Math.min(window.devicePixelRatio || 1, window.innerWidth < 700 ? 1 : 1.35);
     let reducedResolution = false;
     let lastShadowUpdate=-Infinity;
     let lastMetricsUpdate=-Infinity;
@@ -2054,6 +2197,20 @@ export function CampusFlight({
         renderer.setPixelRatio(.4);resize();
         element.dataset.renderQuality="adaptive-essential";
       }
+      // Restore quality after a sustained fast interval instead of remaining
+      // permanently blurry after an initial loading spike.
+      fastFrames=frameMs<24?fastFrames+1:0;
+      if(reducedResolution&&fastFrames>=150){
+        fastFrames=0;slowFrames=0;
+        if(!renderer.shadowMap.enabled){
+          renderer.shadowMap.enabled=true;renderer.shadowMap.needsUpdate=true;
+          renderer.setPixelRatio(.65);resize();element.dataset.renderQuality="adaptive-low";
+        }else{
+          renderer.setPixelRatio(nativeRatio);resize();reducedResolution=false;
+          element.dataset.renderQuality="native-recovered";
+        }
+      }
+      vegetationWind.value=motionAllowed?(now-ambientStart)*.001:0;
       frameHistory[frameHistoryIndex]=frameMs;frameHistoryIndex=(frameHistoryIndex+1)%frameHistory.length;frameHistoryCount=Math.min(frameHistoryCount+1,frameHistory.length);
       if (wasFlight && !introMode.current) { pilotVelocity.set(0,0,0); }
       wasFlight = introMode.current;
@@ -2595,7 +2752,8 @@ export function CampusFlight({
         <p><a href="https://www.ee.duth.gr/wp-content/uploads/diataksi_ktiriwn_tmimatos.jpg" target="_blank" rel="noreferrer">View the official A/B campus arrangement drawing ↗</a> · <a href="https://www.ee.duth.gr/en/the-department/facilities/" target="_blank" rel="noreferrer">Department facilities ↗</a> · <a href="https://www.ee.duth.gr/wp-content/uploads/HMMY-2021-22.pdf" target="_blank" rel="noreferrer">2021–22 study guide ↗</a></p>
         <h3>Mapped building footprint</h3>
         <MappedEceView />
-        <p>Original OpenStreetMap polygon projected into a local metric frame. Building heights and facade details are not derived from this data.</p>
+        <p>Original OpenStreetMap polygon projected into a local metric frame. Building heights and facade details are not derived from this data. Parked cars, entrance details and vegetation motion are illustrative visual context, excluded from the experimental sensor and collision model.</p>
+        <p>Optional CC0 photographic PBR materials: <a href="https://polyhaven.com/a/asphalt_02" target="_blank" rel="noreferrer">Asphalt 02</a> (Rob Tuytel) and <a href="https://polyhaven.com/a/concrete_pavement_02" target="_blank" rel="noreferrer">Concrete Pavement 02</a>, Poly Haven. These are generic materials, not photographs of DUTH surfaces.</p>
         <p>Optional surrounding ground imagery: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. <a href="https://esa-worldcover.org/en/data-access" target="_blank" rel="noreferrer">Annual RGB composite</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. Approximately 10 m source resolution; faded and color-rendered for visual context, not a current survey.</p>
         <figure style={{margin:"16px 0"}}>
           <Image src={(process.env.GITHUB_ACTIONS==="true"?"/pp":"")+"/media/duth-ece-footprint.svg"} alt="North-up plan of the actual mapped Electrical and Computer Engineering building footprint with a ten metre scale bar" width={720} height={410} unoptimized loading="lazy" style={{width:"100%",height:"auto"}} />

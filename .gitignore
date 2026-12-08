@@ -53,3 +53,6 @@ next-env.d.ts
 
 /public/media/duth-sentinel-ground.png
 /public/media/duth-sentinel-ground.json
+
+/public/env/campus_asphalt_*_1k.*
+/public/env/campus_paving_*_1k.*

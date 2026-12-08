@@ -678,3 +678,6 @@ body:has(.pg-opening-cover),body:has(.pg-campus-flight){overflow:hidden}
 
 /* Inspection keeps flight controls out of the architecture view. */
 .pg-flight-console.pg-flight-inspection{top:auto;bottom:clamp(16px,3vw,32px);width:min(252px,calc(100% - 24px));gap:4px;padding:8px;max-height:34dvh}.pg-flight-inspection button{min-height:32px;padding:6px 8px}.pg-flight-inspection small{font-size:10px;letter-spacing:0}@media(max-width:600px){.pg-flight-console.pg-flight-inspection{bottom:76px;width:min(224px,calc(100% - 24px));max-height:29dvh}}
+
+/* Keep the architecture and flight display visually dominant. */
+@media(min-width:901px){.pg-flight-console:not(.pg-flight-inspection){width:min(270px,calc(100% - 24px));padding:9px;gap:5px}.pg-flight-console:not(.pg-flight-inspection) button{padding:6px 7px;min-height:32px}.pg-flight-console:not(.pg-flight-inspection) .pg-flight-views{gap:4px}}
