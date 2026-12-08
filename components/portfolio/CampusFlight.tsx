@@ -1155,6 +1155,46 @@ export function CampusFlight({
         const terrain=new THREE.Mesh(terrainGeometry,terrainMaterial);
         terrain.position.y=-.155;terrain.receiveShadow=true;scene.add(terrain);
         element.dataset.terrainAppearance="continuous-nonperiodic-land-cover";
+        // Optional real Sentinel-2 2021 RGB annual composite, approximately 10 m.
+        // Match the exact metric origin used by the OSM footprint. Fade inside
+        // the experiment and at the edge; the image is not a surveyed orthophoto.
+        element.dataset.sentinelGround="unavailable";
+        void fetch(basePath+"/media/duth-sentinel-ground.json",{signal:footprintAbort.signal})
+          .then(response=>{if(!response.ok)throw Error("Sentinel metadata unavailable");return response.json();})
+          .then((meta:{source:string;extent:number;size:number;lat:number;lon:number})=>{
+            if(disposed||meta.source!=="esa-worldcover-s2rgbnir-10m-2021-v2_tcc"||meta.extent!==1000||meta.size!==100||meta.lat!==41.13966||meta.lon!==24.91409)return;
+            new THREE.TextureLoader().load(basePath+"/media/duth-sentinel-ground.png",raw=>{
+              if(disposed){raw.dispose();return;}
+              try{
+                const image=raw.image as HTMLImageElement;
+                if(image.width!==meta.size||image.height!==meta.size)throw Error("Unexpected satellite image size");
+                const canvas=document.createElement("canvas");canvas.width=canvas.height=meta.size;
+                const ctx=canvas.getContext("2d");if(!ctx)throw Error("No 2D context");
+                ctx.drawImage(image,0,0);
+                const pixels=ctx.getImageData(0,0,meta.size,meta.size);
+                let min=255,max=0,valid=0;
+                for(let row=0;row<meta.size;row++)for(let col=0;col<meta.size;col++){
+                  const i=(row*meta.size+col)*4;
+                  const lum=(pixels.data[i]+pixels.data[i+1]+pixels.data[i+2])/3;
+                  if(pixels.data[i+3]>200){valid++;min=Math.min(min,lum);max=Math.max(max,lum);}
+                  const x=(col+.5-meta.size/2)*10,z=(row+.5-meta.size/2)*10;
+                  const edge=meta.extent/2-Math.max(Math.abs(x),Math.abs(z));
+                  const fade=THREE.MathUtils.smoothstep(edge,0,80)*THREE.MathUtils.smoothstep(Math.hypot(x,z),85,145);
+                  pixels.data[i+3]=Math.round(pixels.data[i+3]*fade*.92);
+                }
+                if(valid<meta.size*meta.size*.9||max-min<15)throw Error("Empty or invalid satellite image");
+                ctx.putImageData(pixels,0,0);
+                const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+                texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+                const geo=new THREE.PlaneGeometry(meta.extent,meta.extent);geo.rotateX(-Math.PI/2);
+                const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:texture,transparent:true,depthWrite:false,roughness:1}));
+                mesh.position.set(3,-.15,-10);mesh.receiveShadow=true;mesh.name="ESA WorldCover Sentinel-2 2021 RGB composite (visual context)";
+                scene.add(mesh);element.dataset.sentinelGround="worldcover-sentinel2-2021-10m";
+                refreshStatic();
+              }catch{element.dataset.sentinelGround="unavailable";}
+              finally{raw.dispose();}
+            },undefined,()=>{if(!disposed)element.dataset.sentinelGround="unavailable";});
+          }).catch(()=>{if(!disposed)element.dataset.sentinelGround="unavailable";});
         // Real surrounding OSM building outlines. Context only: no invented
         // footprint if unavailable and no changes to the experimental surfaces.
         element.dataset.neighbourBuildingCount="0";
@@ -2523,6 +2563,7 @@ export function CampusFlight({
         <h3>Mapped building footprint</h3>
         <MappedEceView />
         <p>Original OpenStreetMap polygon projected into a local metric frame. Building heights and facade details are not derived from this data.</p>
+        <p>Optional surrounding ground imagery: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. <a href="https://esa-worldcover.org/en/data-access" target="_blank" rel="noreferrer">Annual RGB composite</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>. Approximately 10 m source resolution; faded and color-rendered for visual context, not a current survey.</p>
         <figure style={{margin:"16px 0"}}>
           <Image src={(process.env.GITHUB_ACTIONS==="true"?"/pp":"")+"/media/duth-ece-footprint.svg"} alt="North-up plan of the actual mapped Electrical and Computer Engineering building footprint with a ten metre scale bar" width={720} height={410} unoptimized loading="lazy" style={{width:"100%",height:"auto"}} />
           <figcaption>© <a href="https://www.openstreetmap.org/way/468190902" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">ODbL 1.0</a> · <a href={(process.env.GITHUB_ACTIONS==="true"?"/pp":"")+"/media/duth-ece-footprint.geojson"} download>Source GeoJSON</a></figcaption>

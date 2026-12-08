@@ -32,3 +32,6 @@ await import('./prepare-campus-elevation.mjs');
 
 // Optional mapped neighbouring buildings; no third-party runtime requests.
 await import('./prepare-campus-neighbours.mjs');
+
+// Optional Sentinel-2 annual RGB composite, local asset only.
+await import('./prepare-campus-sentinel.mjs');

@@ -50,3 +50,6 @@ next-env.d.ts
 /public/media/duth-regional-elevation.json
 
 /public/media/duth-neighbour-buildings.json
+
+/public/media/duth-sentinel-ground.png
+/public/media/duth-sentinel-ground.json
