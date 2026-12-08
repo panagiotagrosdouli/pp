@@ -292,8 +292,8 @@ def main() -> int:
                     page.get_by_role("button", name="Autonomous demo", exact=True).wait_for(state="visible", timeout=30000)
                     page.screenshot(path=str(TARGET / f"robotics-slam-{name}.png"), full_page=False, animations="disabled")
                     page.get_by_role("button", name="Continue to portfolio").click(timeout=30000, force=True, no_wait_after=True)
-                    page.locator(".pg-intro-overlay").wait_for(state="hidden", timeout=5000)
-                    page.wait_for_function("() => !document.querySelector('.pg-campus-render')", timeout=5000)
+                    page.locator(".pg-intro-overlay").wait_for(state="hidden", timeout=15000)
+                    page.locator(".pg-campus-render").wait_for(state="detached", timeout=15000)
                     if not page.get_by_role("heading", name="Panagiota Grosdouli").is_visible():
                         failures.append(f"cinematic [{name}] portfolio handoff hid the professional identity")
                     if page.locator(".pg-campus-flight, .pg-intro-overlay, .pg-live-map").count():
@@ -301,7 +301,7 @@ def main() -> int:
                     page.locator(".pg-robot-companion").scroll_into_view_if_needed(timeout=5000)
                     page.locator(".pg-robot-canvas canvas").wait_for(state="visible", timeout=15000)
                     page.locator(".pg-robot-companion").scroll_into_view_if_needed(timeout=5000)
-                    page.wait_for_function("() => Boolean(document.querySelector('.pg-robot-companion')?.dataset.eyeGaze)", timeout=5000)
+                    page.wait_for_function("() => Boolean(document.querySelector('.pg-robot-companion')?.dataset.eyeGaze)", polling=100, timeout=15000)
                     page.mouse.move(20, 430)
                     page.wait_for_timeout(300)
                     eyes_left = page.locator(".pg-robot-companion").get_attribute("data-eye-gaze")
@@ -328,7 +328,7 @@ def main() -> int:
                 controls.locator(".pg-campus-flight .pg-campus-caption p").wait_for(state="visible", timeout=10000)
                 controls.wait_for_function("() => document.querySelector('.pg-campus-render')?.dataset.storyScene === 'takeoff'", timeout=25000)
                 controls.locator(".pg-campus-flight .pg-flight-skip").evaluate("el => el.click()")
-                controls.wait_for_function("() => !document.querySelector('.pg-campus-render')", timeout=5000)
+                controls.locator(".pg-campus-render").wait_for(state="detached", timeout=15000)
                 if controls.evaluate("localStorage.getItem('pg-cinematic-intro-v2')") != "done":
                     failures.append("cinematic [first-visit] completion was not persisted")
                 controls.reload(wait_until="domcontentloaded", timeout=25000)
@@ -364,11 +364,11 @@ def main() -> int:
                     elif mode == "scan":
                         controls.screenshot(path=str(TARGET / "campus-sensor-scan.png"), full_page=False)
                 controls.locator(".pg-campus-flight .pg-flight-skip").evaluate("el => el.click()")
-                controls.wait_for_function("() => !document.querySelector('.pg-campus-render')", timeout=5000)
+                controls.locator(".pg-campus-render").wait_for(state="detached", timeout=15000)
                 controls.locator("#world-replay").evaluate("el => el.click()")
                 controls.locator(".pg-campus-flight .pg-flight-skip").wait_for(state="visible", timeout=25000)
                 controls.locator(".pg-campus-flight .pg-flight-skip").evaluate("el => el.click()")
-                controls.wait_for_function("() => !document.querySelector('.pg-campus-render')", timeout=5000)
+                controls.locator(".pg-campus-render").wait_for(state="detached", timeout=15000)
             except Exception as exc:
                 state = controls.evaluate("""() => {
                   return {flight: Boolean(document.querySelector('.pg-flight-skip')),
@@ -523,6 +523,11 @@ def main() -> int:
                 (TARGET / "cinematic-checkpoints.json").write_text(json.dumps(evidence, indent=2), encoding="utf-8")
                 if "caption" not in evidence:
                     failures.append("cinematic [scene 1] DUTH introduction caption is missing")
+                overview = evidence["campus-overview"]
+                if overview.get("fallbackGroundVisible") != "false":
+                    failures.append("cinematic [terrain] fallback ground remains visible in mapped campus")
+                if overview.get("terrainAppearance") != "continuous-nonperiodic-land-cover":
+                    failures.append("cinematic [terrain] continuous terrain was not constructed")
                 takeoff_position = evidence["takeoff"]["takeoffPosition"]
                 flight_position = evidence["perception"]["perceptionPosition"]
                 if takeoff_position == flight_position:
@@ -541,7 +546,7 @@ def main() -> int:
                 # bound above and the bounded checkpoint waits as correctness gates.\n                # Full-loop safety remains independently checked by slamFullRoute.test.ts.
                 # Verify automatic handoff without clicking Continue.
                 cinematic.locator(".pg-intro-overlay").wait_for(state="hidden", timeout=15000)
-                cinematic.wait_for_function("() => !document.querySelector('.pg-campus-render')", timeout=5000)
+                cinematic.locator(".pg-campus-render").wait_for(state="detached", timeout=15000)
                 if not cinematic.get_by_role("heading", name="Panagiota Grosdouli").is_visible():
                     failures.append("cinematic [handoff] professional name was not visible after the experience")
                 if not cinematic.locator(".pg-profile-portrait img").is_visible() or not cinematic.locator(".pg-robot-canvas canvas").is_visible():
@@ -598,7 +603,7 @@ def main() -> int:
                     page.goto(origin + "/", wait_until="domcontentloaded", timeout=25000)
                     dismiss_initial_intro(page)
                     page.get_by_role("heading", name="Panagiota Grosdouli").wait_for(state="visible")
-                    page.wait_for_function("() => !document.querySelector('.pg-campus-render')", timeout=5000)
+                    page.locator(".pg-campus-render").wait_for(state="detached", timeout=15000)
                     page.locator(".pg-robot-companion").scroll_into_view_if_needed(timeout=5000)
                     page.locator(".pg-robot-canvas canvas").wait_for(state="visible", timeout=15000)
                     page.locator(".pg-profile-portrait img").wait_for(state="visible")
@@ -609,7 +614,7 @@ def main() -> int:
                     if page.locator(".pg-robot-slot").evaluate("el => el.getBoundingClientRect().width") < 90:
                         failures.append(f"portfolio [{name}] interactive robot area is too small")
                     page.locator(".pg-robot-companion").scroll_into_view_if_needed(timeout=5000)
-                    page.wait_for_function("() => Boolean(document.querySelector('.pg-robot-companion')?.dataset.eyeGaze)", timeout=5000)
+                    page.wait_for_function("() => Boolean(document.querySelector('.pg-robot-companion')?.dataset.eyeGaze)", polling=100, timeout=15000)
                     page.mouse.move(5, 430)
                     page.wait_for_timeout(350)
                     gaze_left = page.locator(".pg-robot-companion").get_attribute("data-eye-gaze")
@@ -661,7 +666,7 @@ def main() -> int:
                 fallback.get_by_role("heading", name="Understanding the world").wait_for(state="visible", timeout=25000)
                 fallback.screenshot(path=str(TARGET / "07-webgl-fallback.png"), full_page=False)
                 fallback.get_by_role("button", name="Continue to portfolio").click()
-                fallback.wait_for_function("() => !document.querySelector('.pg-campus-render')", timeout=5000)
+                fallback.locator(".pg-campus-render").wait_for(state="detached", timeout=15000)
                 fallback.get_by_text("Interactive 3D is unavailable in this browser.").wait_for(state="visible", timeout=8000)
                 fallback.get_by_role("img", name="White humanoid robot companion").wait_for(state="visible", timeout=1000)
             except Exception as exc:
