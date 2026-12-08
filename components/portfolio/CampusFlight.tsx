@@ -143,6 +143,8 @@ export function CampusFlight({
   const storyTitle = useRef<HTMLElement>(null);
   const storyText = useRef<HTMLParagraphElement>(null);
   const referenceDialog=useRef<HTMLDialogElement>(null);
+  const captureInspection=useRef<(()=>void)|null>(null);
+  const [captureStatus,setCaptureStatus]=useState("");
   const [pilot,setPilot]=useState(false);
   const [showFlightStory,setShowFlightStory]=useState(false);
   const pilotRef=useRef(false);
@@ -158,7 +160,7 @@ export function CampusFlight({
   const chooseFlightCamera=(mode:string)=>{cameraRef.current=mode;setFlightCamera(mode);};
   const takeControl=()=>{pilotRef.current=true;setPilot(true);setShowFlightStory(false);flightKeys.current.clear();if(sensorViewRef.current==="auto")selectSensorView("camera");};
   const viewCampus=()=>{takeControl();chooseFlightCamera("campus");};
-  const viewOblique=()=>{takeControl();selectSensorView("camera");chooseFlightCamera("oblique");};
+  const viewOblique=()=>{takeControl();selectSensorView("camera");setCaptureStatus("");chooseFlightCamera("oblique");};
   const freeOrbit=useRef({yaw:0,pitch:0.45});
   const orbitDrag=useRef<{x:number;y:number}|null>(null);
   const photoSrc=(process.env.GITHUB_ACTIONS==="true"?"/pp":"")+"/media/duth-campus-2026.jpg";
@@ -1806,6 +1808,37 @@ export function CampusFlight({
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     };
+    // A one-shot full-resolution rendering of the actual inspection scene,
+    // independent of the interactive adaptive pixel ratio. No new simulation
+    // step or sensor sample is created by a still-image export.
+    captureInspection.current=()=>{
+      if(disposed||element.dataset.flightCamera!=="campus-oblique"||element.dataset.inspectionSettled!=="true"||element.dataset.campusFullyFramed!=="true"){
+        setCaptureStatus("Wait for the aerial view to settle.");return;
+      }
+      const width=element.clientWidth,height=element.clientHeight;
+      if(!width||!height)return;
+      const previousRatio=renderer.getPixelRatio(),previousShadows=renderer.shadowMap.enabled;
+      const ratio=Math.min(1.5,2048/Math.max(width,height),Math.max(1,window.devicePixelRatio||1));
+      try{
+        renderer.setPixelRatio(ratio);resize();
+        renderer.shadowMap.enabled=true;renderer.shadowMap.needsUpdate=true;
+        renderer.render(scene,camera);
+        const png=renderer.domElement.toDataURL("image/png");
+        if(!png.startsWith("data:image/png;base64,"))throw Error("PNG capture unavailable");
+        const link=document.createElement("a");
+        link.href=png;link.download="duth-ece-simulated-aerial.png";document.body.appendChild(link);
+        link.click();link.remove();
+        element.dataset.inspectionCaptureSize=renderer.domElement.width+"x"+renderer.domElement.height;
+        setCaptureStatus("PNG exported · simulated aerial view");
+      }catch{
+        setCaptureStatus("Image export failed on this device.");
+      }finally{
+        renderer.shadowMap.enabled=previousShadows;
+        renderer.setPixelRatio(previousRatio);resize();
+        renderer.shadowMap.needsUpdate=previousShadows;
+        renderer.render(scene,camera);
+      }
+    };
     const resizeObserver = new ResizeObserver(resize);
     resizeObserver.observe(element);
     resize();
@@ -2419,6 +2452,7 @@ export function CampusFlight({
     document.addEventListener("visibilitychange", resume);
     return () => {
       disposed = true;
+      captureInspection.current=null;
       footprintAbort.abort();
       window.clearTimeout(fallbackTimer);
       window.clearTimeout(humanoidFallbackTimer);
@@ -2497,6 +2531,8 @@ export function CampusFlight({
       </dialog>}
       {intro && flightReady && pilot && flightCamera==="oblique" && <aside className="pg-flight-console pg-flight-inspection" aria-label="Campus inspection controls">
         <small>ECE · aerial inspection · simulated geometry</small>
+        <button type="button" onClick={()=>captureInspection.current?.()}>Export clear aerial PNG</button>
+        {captureStatus&&<small role="status">{captureStatus}</small>}
         <button type="button" onClick={()=>{flightKeys.current.clear();referenceDialog.current?.showModal();}}>Environment references</button>
         <button type="button" onClick={viewCampus}>ECE buildings A &amp; B · overhead view</button>
         <button type="button" onClick={()=>chooseFlightCamera("follow")}>Return to drone controls</button>

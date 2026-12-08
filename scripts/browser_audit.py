@@ -374,6 +374,13 @@ def main() -> int:
                     failures.append("cinematic [oblique review] camera collision")
                 (TARGET / "campus-oblique-metadata.json").write_text(json.dumps(review,indent=2),encoding="utf-8")
                 controls.screenshot(path=str(TARGET / "campus-oblique-review.png"), full_page=False)
+                with controls.expect_download(timeout=60000) as exported:
+                    controls.get_by_role("button", name="Export clear aerial PNG", exact=True).click(timeout=30000)
+                png_path=TARGET / "campus-oblique-full-resolution.png"
+                exported.value.save_as(str(png_path))
+                png=png_path.read_bytes()
+                if png[:8] != b"\x89PNG\r\n\x1a\n" or len(png)<1000 or int.from_bytes(png[16:20],"big")<1000:
+                    failures.append("cinematic [oblique review] invalid full-resolution PNG export")
                 controls.locator(".pg-campus-flight .pg-flight-skip").evaluate("el => el.click()")
                 controls.locator(".pg-campus-render").wait_for(state="detached", timeout=15000)
                 controls.locator("#world-replay").evaluate("el => el.click()")
