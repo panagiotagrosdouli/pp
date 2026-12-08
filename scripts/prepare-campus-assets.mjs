@@ -26,3 +26,6 @@ console.log("Campus reference photograph and OSM geometry verified for productio
 
 // Optional photographic rendering assets; procedural materials remain a safe fallback.
 await import('./prepare-campus-visuals.mjs');
+
+// Optional real regional elevations; no third-party runtime requests.
+await import('./prepare-campus-elevation.mjs');

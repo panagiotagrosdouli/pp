@@ -1,0 +1,3 @@
+# Regional elevation context
+
+Source: NASA/USGS SRTM Version 3 (~30 m source raster), accessed via [Open Topo Data](https://www.opentopodata.org/datasets/srtm/). The optional build script queries a 21 × 21 grid at 300 m intervals centred on the mapped ECE coordinates (41.13966 N, 24.91409 E), producing a 6 × 6 km visual context. This is downsampled and interpolated; the innermost 350–950 m are blended to a flat local ground. It is not a survey or a digital twin. Elevations are not used in simulated sensor or collision calculations. No fabricated elevation samples are substituted if retrieval fails.

@@ -46,3 +46,5 @@ next-env.d.ts
 /public/env/campus_concrete_diff_1k.*
 /public/env/campus_concrete_normal_1k.*
 /public/env/campus-visual-assets.json
+
+/public/media/duth-regional-elevation.json
