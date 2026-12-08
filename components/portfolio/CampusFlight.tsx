@@ -707,7 +707,19 @@ export function CampusFlight({
           return out;
         };
         const buildingGroup=new THREE.Group();buildingGroup.name="Mapped ECE wings and elevated connector";scene.add(buildingGroup);distantCampusGroups.push(buildingGroup);
+        // The local September 2026 reference photograph shows painted
+        // off-white elevations, not exposed dark weathered concrete.
+        // Keep the photographic concrete on other details; do not multiply
+        // its dark diffuse texture across the large painted building surfaces.
+        const paintedWall=material(0xeceee9,0,.89);
+        paintedWall.envMapIntensity=.65;
+        const mappedRoof=material(0xc8cdcb,0,.94);
+        applySurfaceMaps(mappedRoof,concreteMaps,3,.002);
+        // Keep only the fine relief; a dark aggregate albedo obscures the
+        // pale roof finish visible in the reference aerial photograph.
+        mappedRoof.map?.dispose();mappedRoof.map=null;mappedRoof.needsUpdate=true;
         const bridgeMat=material(0xe4e7e5,0,.91);
+        element.dataset.facadeFinish="photo-informed-painted-off-white";
         let routeFootprintOverlap=false;
         const groundPolygons:GroundPolygon[]=[];
         const addPrism=(poly:THREE.Vector2[],bottom:number,top:number,name:string)=>{
@@ -720,7 +732,7 @@ export function CampusFlight({
           const uv=g.getAttribute("uv");
           for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)/15,uv.getY(k)/15);
           uv.needsUpdate=true;
-          const part=new THREE.Mesh(g,[roof,bottom>0?bridgeMat:concrete]);
+          const part=new THREE.Mesh(g,[mappedRoof,bottom>0?bridgeMat:paintedWall]);
           part.name=name;part.castShadow=true;part.receiveShadow=true;buildingGroup.add(part);part.updateWorldMatrix(true,false);surfaces.push(part);
           for(const [a,b,c] of THREE.ShapeUtils.triangulateShape(poly.slice(),[])){
             const tri=new THREE.Triangle(...[a,b,c].map(i=>new THREE.Vector3(poly[i].x,0,-poly[i].y)) as [THREE.Vector3,THREE.Vector3,THREE.Vector3]);
@@ -921,7 +933,7 @@ export function CampusFlight({
             // Assignment to long inward edges and all dimensions are estimates.
             const inward=(nx*(-cx)+nz*(-cz))/Math.max(.001,Math.hypot(cx,cz));
             if(length>=10&&inward>.55&&y>3){
-              const ribbonWidth=length-2.0,ribbonHeight=.95;
+              const ribbonWidth=length-2.0,ribbonHeight=.90;
               const ribbonBays=Math.max(2,Math.round(ribbonWidth/1.35));
               const module=ribbonWidth/ribbonBays;
               // Leave the ends of the wall opaque.
@@ -939,7 +951,8 @@ export function CampusFlight({
               const u=(j+.5)*pitch-length/2;
               const px=cx+tx*u,pz=cz+tz*u;
               const part=(w:number,h:number,d:number,along:number,vertical:number,out:number,mat:THREE.Material)=>addPanel(w,h,d,px+tx*along+nx*out,y+vertical,pz+tz*along+nz*out,angle,mat);
-              const w=pitch*.78,h=1.48;
+              // The photographed external elevations show more opaque wall between bays.
+              const w=pitch*.63,h=1.30;
               // Vary window shading by bay, preserving the documented floor rhythm.
               const bayHash=(Math.imul(i+1,73856093)^Math.imul(j+1,19349663)^Math.imul(Math.round(y*100),83492791))>>>0;
               const windowMat=bayHash%11===0?brightGlazing:bayHash%5===0?shadedGlazing:glazing;
