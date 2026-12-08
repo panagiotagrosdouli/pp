@@ -852,7 +852,12 @@ export function CampusFlight({
           const cx=(a.x+b.x)/2,cz=-(a.y+b.y)/2;
           const band=(y:number,h:number,offset:number,depth:number,mat:THREE.Material)=>addPanel(length,h,depth,cx+nx*offset,y,cz+nz*offset,angle,mat);
           band(.22,.44,.03,.12,plinthMat);
-          for(const floor of ECE_ELEVATION.floorBands)band(floor,.26,.12,.28,slabMat);
+          for(const floor of ECE_ELEVATION.floorBands){
+            band(floor,.26,.12,.28,slabMat);
+            // Illustrative recessed shadow line under the projecting slab edge.
+            // These facade-only details are not measured and do not enter the sensor geometry.
+            band(floor-.145,.024,.10,.08,recessMat);
+          }
           band(8.83,.34,.15,.34,slabMat);
           band(9.12,.24,.05,.20,plinthMat);
           if(length<2.8)continue;
