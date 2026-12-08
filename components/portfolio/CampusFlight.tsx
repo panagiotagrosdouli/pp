@@ -1509,6 +1509,8 @@ export function CampusFlight({
     let pilotInitialized=false;
     let pilotYaw=0;
     let pilotOrbit=0;
+    let lastManualCameraMode="";
+    const previousAim=new THREE.Quaternion();
     let lastHud=0;
     const pilotVelocity=new THREE.Vector3();
     const pilotTarget=new THREE.Vector3();
@@ -1917,7 +1919,19 @@ export function CampusFlight({
       }
       if (introMode.current && pilotRef.current) {
         const mode=cameraRef.current;
-        if(mode==="orbit")pilotOrbit+=dt*.48;
+        if(mode!==lastManualCameraMode){
+          // Start orbit/free views at the current azimuth instead of jumping to a preset angle.
+          const dx=camera.position.x-drone.position.x,dz=camera.position.z-drone.position.z;
+          if(Math.hypot(dx,dz)>.25){
+            if(mode==="orbit")pilotOrbit=Math.atan2(dz,dx);
+            if(mode==="free"){
+              freeOrbit.current.yaw=Math.atan2(dz,dx);
+              freeOrbit.current.pitch=THREE.MathUtils.clamp(Math.atan2(camera.position.y-drone.position.y,Math.hypot(dx,dz)),.1,1.4);
+            }
+          }
+          lastManualCameraMode=mode;
+        }
+        if(mode==="orbit")pilotOrbit+=dt*.28;
         else if(mode==="front")pilotOrbit=-pilotYaw-Math.PI/2;
         else if(mode==="left")pilotOrbit=Math.PI-pilotYaw;
         else if(mode==="right")pilotOrbit=-pilotYaw;
@@ -1935,14 +1949,23 @@ export function CampusFlight({
           const radius=mode==="third"?4.5:8;
           cameraGoal.set(drone.position.x+Math.cos(pilotOrbit)*radius*Math.cos(pitch),drone.position.y+radius*Math.sin(pitch),drone.position.z+Math.sin(pilotOrbit)*radius*Math.cos(pitch));
         }
-        if(cameraClear(cameraGoal))camera.position.lerp(cameraGoal,1-Math.exp(-5*dt));
-        if(mode==="onboard")camera.lookAt(drone.position.x-Math.sin(pilotYaw)*10,drone.position.y-.8,drone.position.z-Math.cos(pilotYaw)*10);
-        else if(mode==="campus"&&mappedReady)camera.lookAt(campusOverview);
-        else camera.lookAt(drone.position.x,drone.position.y,drone.position.z);
+        // Independent, frame-rate-adjusted damping for the virtual gimbal and eye.
+        // Existing swept collision checks still constrain the final camera position.
+        if(cameraClear(cameraGoal))camera.position.lerp(cameraGoal,1-Math.exp(-(mode==="onboard"?7:3.5)*dt));
+        if(mode==="onboard")cinematicLook.set(drone.position.x-Math.sin(pilotYaw)*10,drone.position.y-.8,drone.position.z-Math.cos(pilotYaw)*10);
+        else if(mode==="campus"&&mappedReady)cinematicLook.copy(campusOverview);
+        else cinematicLook.copy(drone.position);
+        previousAim.copy(camera.quaternion);
+        if(camera.position.distanceToSquared(cinematicLook)>.0001){
+          camera.lookAt(cinematicLook);
+          camera.quaternion.slerp(previousAim,Math.exp(-(mode==="onboard"?9:5)*dt));
+        }
+        cinematicTarget.copy(cinematicLook);
         element.dataset.flightCamera=mode==="campus"&&mappedReady?"campus-overview":mode;
         element.closest(".pg-campus-flight")?.setAttribute("data-camera-composition",mode==="campus"&&mappedReady?"campus-overview":"aircraft-follow");
         element.dataset.flightControl="manual";
       } else if (introMode.current) {
+        lastManualCameraMode="";
         // Follow the takeoff and landing, but during the survey use a wide
         // aerial composition derived from the actual mapped bounds and aspect.
         const blend=mappedReady?campusOverviewWeight(progress):0;
