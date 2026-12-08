@@ -363,6 +363,17 @@ def main() -> int:
                         controls.screenshot(path=str(TARGET / "campus-camera-clean.png"), full_page=False)
                     elif mode == "scan":
                         controls.screenshot(path=str(TARGET / "campus-sensor-scan.png"), full_page=False)
+                controls.get_by_role("button", name="ECE · oblique aerial view", exact=True).click(timeout=30000)
+                controls.wait_for_function("""() => {
+                  const d=document.querySelector('.pg-campus-render')?.dataset;
+                  return d?.flightCamera === 'campus-oblique' && d.inspectionSettled === 'true' &&
+                    d.campusFullyFramed === 'true' && d.sensorView === 'camera';
+                }""", polling=100, timeout=60000)
+                review=controls.locator(".pg-campus-render").evaluate("el => ({...el.dataset})")
+                if review.get("cameraCollision") != "none":
+                    failures.append("cinematic [oblique review] camera collision")
+                (TARGET / "campus-oblique-metadata.json").write_text(json.dumps(review,indent=2),encoding="utf-8")
+                controls.screenshot(path=str(TARGET / "campus-oblique-review.png"), full_page=False)
                 controls.locator(".pg-campus-flight .pg-flight-skip").evaluate("el => el.click()")
                 controls.locator(".pg-campus-render").wait_for(state="detached", timeout=15000)
                 controls.locator("#world-replay").evaluate("el => el.click()")
