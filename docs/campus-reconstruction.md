@@ -30,3 +30,7 @@ The supplied oblique aerial photograph shows dry, patchy ground, white buildings
 ## Courtyard visual revision
 
 The visitor-supplied aerial image is used as a visual reference for asymmetric planting islands and paved circulation. Four illustrative polygonal beds replace the uniform tiled plaza. Their locations and dimensions are not surveyed; no photographic textures or precise terrain elevations are claimed. Green connector supports are recolored to match the reference more closely. Existing OSM building geometry is retained.
+
+## Roof and facade refinement
+
+The supplied aerial reference visibly contains flat grey roofs with parapets and grouped mechanical units, white wall surfaces and darker glazing. Added geometry is fitted inside the mapped wing footprints using containment checks; equipment count, positions and dimensions are illustrative rather than measured. Roof parapets and equipment participate in collision and synthetic sensor geometry. No synthetic image is presented as an actual photograph.

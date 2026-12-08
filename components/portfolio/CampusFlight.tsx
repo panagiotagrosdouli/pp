@@ -235,8 +235,8 @@ export function CampusFlight({
 
     const material = (color: number, metalness = 0, roughness = 0.7) =>
       new THREE.MeshStandardMaterial({ color, metalness, roughness });
-    const concrete = material(0xe9e7df, 0, 0.86);
-    const roof = material(0xa6a7a1, 0.05, 0.83);
+    const concrete = material(0xf1f0e9, 0, 0.91);
+    const roof = material(0xadb0aa, 0.02, 0.92);
     const road = material(0x646461, 0, 0.96);
     const grass = material(0x80755e, 0, 0.98);
     const concreteMaps=createSurfaceMaps("concrete",5,renderer.capabilities.getMaxAnisotropy());
@@ -675,6 +675,54 @@ export function CampusFlight({
           addPrism(clip(middle,p=>-across(p)*westSign),0,9,"mapped-wing-return");
           addPrism(clip(middle,p=>across(p)*westSign),3.3,6.35,"mapped-elevated-connector");
         }
+        // Flat roofs in the supplied oblique photograph have parapets,
+        // light grey weathered membranes and clustered mechanical equipment.
+        // Positions are authored approximations within the mapped roof mass.
+        const roofEquipment=material(0xb0b1ad,.28,.78);
+        const ventDark=material(0x505653,.22,.85);
+        const parapetMat=material(0xe4e3db,0,.91);
+        const roofContains=(x:number,y:number)=>{
+          const p=new THREE.Vector2(x,y);let inside=false;
+          for(let i=0,j=vertices.length-1;i<vertices.length;j=i++){
+            const a=vertices[i],b=vertices[j];
+            if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)inside=!inside;
+          }
+          return inside&&!isBridge(p)&&vertices.every((a,i)=>{
+            const b=vertices[(i+1)%vertices.length],ab=b.clone().sub(a);
+            const t=THREE.MathUtils.clamp(p.clone().sub(a).dot(ab)/Math.max(1e-8,ab.lengthSq()),0,1);
+            return p.distanceTo(a.clone().addScaledVector(ab,t))>2.2;
+          });
+        };
+        for(let i=0;i<vertices.length;i++){
+          const a=vertices[i],b=vertices[(i+1)%vertices.length],mid=a.clone().lerp(b,.5);
+          if(isBridge(mid))continue;
+          const dx=b.x-a.x,dz=a.y-b.y,length=Math.hypot(dx,dz);
+          if(length<.1)continue;
+          const cap=box(length+.08,.28,.18,mid.x,9.13,-mid.y,parapetMat,buildingGroup);
+          cap.rotation.y=-Math.atan2(dz,dx);cap.updateWorldMatrix(true,false);registerObstacle("roof-parapet",cap);surfaces.push(cap);
+        }
+        const roofBounds=new THREE.Box2().setFromPoints(vertices);
+        const roofCenters:THREE.Vector2[]=[];
+        for(let y=roofBounds.min.y+3;y<roofBounds.max.y-2;y+=5.5)for(let x=roofBounds.min.x+3;x<roofBounds.max.x-2;x+=6.5){
+          if(roofContains(x,y))roofCenters.push(new THREE.Vector2(x,y));
+        }
+        const wings=[roofCenters.filter(p=>along(p)<0),roofCenters.filter(p=>along(p)>span)];
+        for(const wing of wings){
+          if(!wing.length)continue;
+          const center=wing[Math.floor(wing.length*.5)];
+          for(const [dx,dz] of [[0,0],[1.55,0],[0,1.35]]){
+            if(!roofContains(center.x+dx,center.y+dz))continue;
+            const x=center.x+dx,z=-(center.y+dz);
+            const unit=box(1.05,.72,.92,x,9.4,z,roofEquipment,buildingGroup);
+            registerObstacle("illustrative-roof-mechanical-unit",unit);surfaces.push(unit);
+            box(.75,.025,.62,x,9.775,z,ventDark,buildingGroup);
+            for(let k=0;k<5;k++)box(.025,.025,.63,x-.3+k*.15,9.795,z,roofEquipment,buildingGroup);
+          }
+          const distant=wing[Math.floor(wing.length*.22)];
+          const hatch=box(1.65,.32,1.25,distant.x,9.16,-distant.y,roofEquipment,buildingGroup);
+          registerObstacle("illustrative-roof-hatch",hatch);surfaces.push(hatch);
+        }
+        element.dataset.roofGeometry="photo-referenced-unmeasured";
         const supportMat=material(0x456b56,.20,.68);
         const bridgeWindowMat=material(0x38474c,.22,.33);
         const direction=new THREE.Vector2(axis.y,-axis.x).multiplyScalar(westSign);
@@ -725,7 +773,7 @@ export function CampusFlight({
         const facadeGroup=new THREE.Group();
         facadeGroup.name="ECE reference-inspired architectural elevations";
         scene.add(facadeGroup);distantCampusGroups.push(facadeGroup);
-        const glazing=new THREE.MeshPhysicalMaterial({color:0x71858c,metalness:.12,roughness:.19,clearcoat:.65,clearcoatRoughness:.16,envMapIntensity:1.15});
+        const glazing=new THREE.MeshPhysicalMaterial({color:0x65727a,metalness:.08,roughness:.32,clearcoat:.25,clearcoatRoughness:.3,envMapIntensity:.65});
         const recessMat=material(0x353c3e,.05,.79);
         const frameMat=material(0x55595a,.45,.48);
         const slabMat=material(0xf0eee5,0,.82);
