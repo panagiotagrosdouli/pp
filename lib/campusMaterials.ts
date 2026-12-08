@@ -18,10 +18,10 @@ export function createSurfaceMaps(kind:Surface,seed:number,anisotropy:number){
   const broad=sample(fields[0],x,y)*1.3+sample(fields[1],x,y)*.75+sample(fields[2],x,y)*.35;
   const grain=rand()-.5,fleck=rand()<.035?-.12:0;
   // Low-frequency weathering plus fine aggregate, rather than uniform plastic colour.
-  const v=kind==="concrete"?.87+grain*.08+broad*.105+fleck*.55:kind==="asphalt"?.76+grain*.20+broad*.09+fleck:.80+grain*.11+broad*.36;
+  const v=kind==="concrete"?.87+grain*.08+broad*.105+fleck*.55:kind==="asphalt"?.76+grain*.20+broad*.09+fleck:.86+grain*.13+broad*.085;
   const relief=kind==="concrete"?.5+grain*.25+fleck:kind==="asphalt"?.5+grain*.55+fleck:.5+grain*.6;
   const byte=(n:number)=>Math.round(255*THREE.MathUtils.clamp(n,0,1));
-  const dry=kind==="grass"?Math.max(0,broad+.15)*.19:0;
+  const dry=kind==="grass"?Math.max(0,broad+.15)*.045:0;
   color.set([byte(v+dry),byte(v*(kind==="grass"?1.025:1)-dry*.28),byte(v*(kind==="grass"?.86:.98)+dry*.35),255],i);
   height.set([byte(relief),byte(relief),byte(relief),255],i);
  }
