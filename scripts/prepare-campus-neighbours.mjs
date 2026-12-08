@@ -4,7 +4,8 @@ import {readFile,writeFile,rename,rm} from "node:fs/promises";
 const path="public/media/duth-neighbour-buildings.json";
 const bbox=[24.9105,41.1365,24.9177,41.1428];
 const validRing=ring=>Array.isArray(ring)&&ring.length>=4&&ring.length<=500&&ring.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0]-24.91409)<=.005&&Math.abs(p[1]-41.13966)<=.005)&&JSON.stringify(ring[0])===JSON.stringify(ring.at(-1));
-const valid=d=>d?.source==="openstreetmap"&&Array.isArray(d.buildings)&&d.buildings.length>0&&d.buildings.length<=150&&d.buildings.every(b=>Number.isSafeInteger(b.id)&&b.id!==468190902&&validRing(b.ring)&&Number.isFinite(b.height)&&b.height>=2&&b.height<=40);
+const validRoad=r=>Number.isSafeInteger(r.id)&&Array.isArray(r.points)&&r.points.length>=2&&r.points.length<=500&&r.points.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0]-24.91409)<=.005&&Math.abs(p[1]-41.13966)<=.005)&&Number.isFinite(r.width)&&r.width>=.8&&r.width<=12;
+const valid=d=>d?.source==="openstreetmap"&&Array.isArray(d.buildings)&&d.buildings.length>0&&d.buildings.length<=150&&d.buildings.every(b=>Number.isSafeInteger(b.id)&&b.id!==468190902&&validRing(b.ring)&&Number.isFinite(b.height)&&b.height>=2&&b.height<=40)&&Array.isArray(d.roads)&&d.roads.length<=200&&d.roads.every(validRoad);
 try{
  let cached;
  try{cached=JSON.parse(await readFile(path,"utf8"));}catch{}
@@ -30,10 +31,21 @@ try{
    const roofColor=/^#[0-9a-f]{6}$/i.test(rawColor)?rawColor:palette[rawColor];
    buildings.push({id:way.id,ring,height,heightSource:explicitHeight?"osm-height-tag":validLevels?"osm-levels-estimate":"assumed-7m",...(roofColor?{roofColor}:{})});
   }
-  const data={source:"openstreetmap",attribution:"© OpenStreetMap contributors",license:"ODbL 1.0",url,buildings:buildings.slice(0,150)};
+  const roads=[];
+  const assumedWidths={primary:7,secondary:6.5,tertiary:6,residential:5.5,unclassified:5.5,service:4,track:3,footway:1.6,path:1.4,living_street:4.5};
+  for(const way of raw.elements){
+   if(way.type!=="way"||!Array.isArray(way.nodes)||!Object.hasOwn(assumedWidths,way.tags?.highway))continue;
+   if(way.tags.bridge==="yes"||way.tags.tunnel==="yes"||way.tags.area==="yes")continue;
+   const kind=way.tags.highway,tag=way.tags.width,measured=Number.parseFloat(tag);
+   const tagged=typeof tag==="string"&&/^\d+(\.\d+)?\s*m?$/.test(tag)&&measured>=.8&&measured<=12;
+   const r={id:way.id,kind,points:way.nodes.map(n=>nodes.get(n)),width:tagged?measured:assumedWidths[kind],widthSource:tagged?"osm-width-tag":"class-based-assumption"};
+   if(validRoad(r))roads.push(r);
+  }
+  const data={source:"openstreetmap",roads:roads.slice(0,200),attribution:"© OpenStreetMap contributors",license:"ODbL 1.0",url,buildings:buildings.slice(0,150)};
   if(!valid(data))throw Error("No validated nearby building outlines");
   await writeFile(path+".tmp",JSON.stringify(data)+"\n");await rename(path+".tmp",path);
   console.log("Campus neighbour footprints:",data.buildings.length,"height tags:",data.buildings.filter(b=>b.heightSource==="osm-height-tag").length);
+  console.log("Campus mapped road centerlines:",data.roads.length);
  }
 }catch(error){
  console.warn("Optional campus neighbour footprints unavailable:",error.message);
