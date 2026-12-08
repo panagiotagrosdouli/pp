@@ -256,7 +256,7 @@ export function CampusFlight({
 
     const material = (color: number, metalness = 0, roughness = 0.7) =>
       new THREE.MeshStandardMaterial({ color, metalness, roughness });
-    const concrete = material(0xdedbd2, 0, 0.96);
+    const concrete = material(0xf0f0eb, 0, 0.96);
     const roof = material(0xa6a59d, 0, 0.96);
     const road = material(0x646461, 0, 0.96);
     const grass = material(0x85826a, 0, 0.99);
@@ -707,7 +707,7 @@ export function CampusFlight({
           return out;
         };
         const buildingGroup=new THREE.Group();buildingGroup.name="Mapped ECE wings and elevated connector";scene.add(buildingGroup);distantCampusGroups.push(buildingGroup);
-        const bridgeMat=material(0xd9d8d0,0,.91);
+        const bridgeMat=material(0xe4e7e5,0,.91);
         let routeFootprintOverlap=false;
         const groundPolygons:GroundPolygon[]=[];
         const addPrism=(poly:THREE.Vector2[],bottom:number,top:number,name:string)=>{
@@ -792,7 +792,7 @@ export function CampusFlight({
         const direction=new THREE.Vector2(axis.y,-axis.x).multiplyScalar(westSign);
         const angle=Math.atan2(axis.y,axis.x);
         const bridgeWidth=Math.min(Math.abs(across(vertices[outerStart])),Math.abs(across(vertices[outerEnd])));
-        const bridgeRoofMat=material(0x596668,.42,.69);
+        const bridgeRoofMat=material(0x9ca8a9,.33,.74);
         const ridge=.32;
         // Two shallow pitched roof panels and regular raised seam detail,
         // reflecting the metal-clad connector visible in the supplied image.
@@ -805,7 +805,7 @@ export function CampusFlight({
           const g=new THREE.BufferGeometry();
           g.setAttribute("position",new THREE.Float32BufferAttribute(roofPoints.flat(),3));
           g.setIndex([0,2,1,1,2,3]);g.computeVertexNormals();
-          const sheet=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0x596668,metalness:.42,roughness:.69,side:THREE.DoubleSide}));
+          const sheet=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:0xa2adae,metalness:.33,roughness:.74,side:THREE.DoubleSide}));
           sheet.castShadow=true;sheet.receiveShadow=true;buildingGroup.add(sheet);sheet.updateWorldMatrix(true,false);surfaces.push(sheet);
         }
         const seam=new THREE.Object3D();
@@ -843,7 +843,7 @@ export function CampusFlight({
         const brightGlazing=glazing.clone();brightGlazing.color.set(0x9ca9aa);brightGlazing.roughness=.34;
         const recessMat=material(0x666967,.02,.88);
         const frameMat=material(0x8b8e88,.32,.54);
-        const slabMat=material(0xddd9ce,0,.92);
+        const slabMat=material(0xe9e9e4,0,.92);
         const plinthMat=material(0xaaa79e,0,.91);
         const columnMat=material(0x9e5945,.02,.85);
         const panels: {width:number;height:number;depth:number;x:number;y:number;z:number;angle:number;mat:THREE.Material}[]=[];
@@ -877,6 +877,25 @@ export function CampusFlight({
           const frameWidth=Math.min(.055,pitch*.033);
           const gasketMat=recessMat;
           for(const y of ECE_ELEVATION.windowCenters){
+            // Official 2021–22 guide, PDF page 4: long courtyard-facing upper
+            // elevations use horizontal ribbon glazing, not isolated punched windows.
+            // Assignment to long inward edges and all dimensions are estimates.
+            const inward=(nx*(-cx)+nz*(-cz))/Math.max(.001,Math.hypot(cx,cz));
+            if(length>=10&&inward>.55&&y>3){
+              const ribbonWidth=length-2.0,ribbonHeight=.95;
+              const ribbonBays=Math.max(2,Math.round(ribbonWidth/1.35));
+              const module=ribbonWidth/ribbonBays;
+              // Leave the ends of the wall opaque.
+              addPanel(ribbonWidth+.10,ribbonHeight+.09,.045,cx+nx*.035,y,cz+nz*.035,angle,recessMat);
+              for(let k=0;k<ribbonBays;k++){
+                const along=(k+.5)*module-ribbonWidth/2;
+                const gm=k%9===3?shadedGlazing:k%13===5?brightGlazing:glazing;
+                addPanel(module-.045,ribbonHeight,.035,cx+tx*along+nx*.065,y,cz+tz*along+nz*.065,angle,gm);
+                addPanel(.045,ribbonHeight+.04,.07,cx+tx*(along-module/2)+nx*.09,y,cz+tz*(along-module/2)+nz*.09,angle,frameMat);
+              }
+              for(const s of [-1,1])addPanel(ribbonWidth+.10,.055,.09,cx+nx*.08,y+s*(ribbonHeight/2+.03),cz+nz*.08,angle,frameMat);
+              continue;
+            }
             for(let j=0;j<count;j++){
               const u=(j+.5)*pitch-length/2;
               const px=cx+tx*u,pz=cz+tz*u;
@@ -996,6 +1015,36 @@ export function CampusFlight({
         const accessRoad=new THREE.Mesh(roadGeometry,new THREE.MeshStandardMaterial({color:0x777873,roughness:.97,side:THREE.DoubleSide,map:road.map,bumpMap:road.bumpMap,bumpScale:.025}));
         accessRoad.name="Illustrative road alignment from official site diagram";
         accessRoad.receiveShadow=true;scene.add(accessRoad);surfaces.push(accessRoad);
+        // The official study-guide photograph (PDF page 4) shows a marked
+        // asphalt parking area along the outside of the western connector.
+        // Recreate that relationship; stall dimensions and count are illustrative.
+        const parkingLength=Math.max(0,span-5);
+        if(parkingLength>8){
+          const parkingWidth=13.2,parkingOffset=bridgeWidth+1.6;
+          const center=bridgeStart.clone().addScaledVector(axis,span/2).addScaledVector(direction,parkingOffset+parkingWidth/2);
+          const parkingMat=material(0x66696b,0,.95);
+          applySurfaceMaps(parkingMat,asphaltMaps,Math.max(3,parkingLength/8),.006);
+          const parking=box(parkingLength,.035,parkingWidth,center.x,.045,-center.y,parkingMat);
+          parking.rotation.y=angle;
+          parking.name="Reference-informed western parking apron (unmeasured)";
+          parking.castShadow=false;
+          const stripes:number[]=[];
+          const mark=(a:number,b:number,c:number,d:number)=>{
+            const p=bridgeStart.clone().addScaledVector(axis,a).addScaledVector(direction,b);
+            const q=bridgeStart.clone().addScaledVector(axis,c).addScaledVector(direction,d);
+            stripes.push(p.x,.068,-p.y,q.x,.068,-q.y);
+          };
+          const stalls=Math.floor(parkingLength/2.6);
+          const begin=(span-stalls*2.6)/2,end=begin+stalls*2.6;
+          for(const row of [parkingOffset,parkingOffset+parkingWidth-4.6]){
+            mark(begin,row,end,row);mark(begin,row+4.6,end,row+4.6);
+            for(let k=0;k<=stalls;k++)mark(begin+k*2.6,row,begin+k*2.6,row+4.6);
+          }
+          const markings=new THREE.BufferGeometry();
+          markings.setAttribute("position",new THREE.Float32BufferAttribute(stripes,3));
+          scene.add(new THREE.LineSegments(markings,new THREE.LineBasicMaterial({color:0xe1e0d7,transparent:true,opacity:.8})));
+          element.dataset.parkingGeometry="official-photo-informed-unmeasured";
+        }
         element.dataset.roadGeometry="study-guide-schematic";
         element.dataset.facadeGeometry="layered-window-assemblies-unmeasured";
         const groundExtent=Math.max(160,bounds.getSize(new THREE.Vector2()).length()*2.5+40);
