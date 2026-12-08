@@ -150,6 +150,10 @@ export function CampusFlight({
   const flightKeys=useRef(new Set<string>());
   const [flightReady,setFlightReady]=useState(false);
   const [flightHud,setFlightHud]=useState("Ready for takeoff");
+  type SensorView = "auto" | "camera" | "points" | "scan";
+  const [sensorView,setSensorView]=useState<SensorView>("auto");
+  const sensorViewRef=useRef<SensorView>("auto");
+  const selectSensorView=(view:SensorView)=>{sensorViewRef.current=view;setSensorView(view);};
   const chooseFlightCamera=(mode:string)=>{cameraRef.current=mode;setFlightCamera(mode);};
   const takeControl=()=>{pilotRef.current=true;setPilot(true);flightKeys.current.clear();};
   const viewCampus=()=>{takeControl();chooseFlightCamera("campus");};
@@ -1728,9 +1732,10 @@ export function CampusFlight({
       grass.opacity = 1;
       grass.depthWrite = true;
       const cloudMaterial = pointCloud.material as THREE.PointsMaterial;
-      cloudMaterial.opacity = 0.05 + perceptionReveal * 0.32;
+      const display=sensorViewRef.current;
+      cloudMaterial.opacity = display==="auto" ? 0.05 + perceptionReveal * 0.32 : .62;
       const beamMaterial = beams.material as THREE.LineBasicMaterial;
-      beamMaterial.opacity = 0.02 + perceptionReveal * 0.10;
+      beamMaterial.opacity = display==="auto" ? 0.02 + perceptionReveal * 0.10 : .24;
 
       if (humanoid) {
         humanoid.root.visible = !introMode.current && slamActive && introScene === 3;
@@ -1771,8 +1776,13 @@ export function CampusFlight({
         if (robot.visible) animateTurtlebot3(mobileRig, seconds, moving, slamActive ? wheelAngles : undefined);
       }
 
-      pointCloud.visible = introMode.current && (progress>=.43||pilotRef.current);
-      beams.visible = introMode.current && (progress>=.43||pilotRef.current);
+      const automaticOverlay=progress>=.43||pilotRef.current;
+      pointCloud.visible = introMode.current && (display==="points"||display==="scan"||(display==="auto"&&automaticOverlay));
+      beams.visible = introMode.current && (display==="scan"||(display==="auto"&&automaticOverlay));
+      element.dataset.sensorView=display;
+      element.dataset.pointCloudVisible=String(pointCloud.visible);
+      element.dataset.scanRaysVisible=String(beams.visible);
+      // Sensor sampling runs independently of display visibility.
       if (!introMode.current && ambientDroneFlying && motionAllowed) spinRotors(now, 1);
       else if (!introMode.current) rotorLastFrame = 0;
 
@@ -2054,6 +2064,13 @@ export function CampusFlight({
       </dialog>}
       {intro && flightReady && <aside className="pg-flight-console" aria-label="Drone flight controls">
         <button type="button" onClick={()=>{flightKeys.current.clear();referenceDialog.current?.showModal();}}>Environment references</button>
+        <div className="pg-flight-sensor" role="group" aria-label="Sensor display">
+          <span>DISPLAY</span>
+          <div className="pg-flight-views">
+            {([["auto","Auto"],["camera","Camera"],["points","Points"],["scan","Scan"]] as const).map(([view,label])=><button type="button" key={view} aria-pressed={sensorView===view} onClick={()=>selectSensorView(view)}>{label}</button>)}
+          </div>
+          <small>{sensorView==="camera"?"Scene only · sampling continues":sensorView==="points"?"Synthetic LiDAR returns · height-coloured":sensorView==="scan"?"Synthetic returns and measurement rays":"Overlays follow the flight sequence"}</small>
+        </div>
         <button type="button" aria-pressed={pilot&&flightCamera==="campus"} onClick={viewCampus}>ECE buildings A &amp; B · overhead view</button>
         {!pilot ? <button type="button" onClick={takeControl}>Explore campus · Fly the drone</button> : <>
           <strong>MANUAL FLIGHT</strong><span aria-live="off">{flightHud}</span>
