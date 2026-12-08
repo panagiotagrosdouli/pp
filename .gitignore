@@ -43,6 +43,6 @@ next-env.d.ts
 
 # Optional downloaded campus visualization assets (regenerated at build)
 /public/env/campus_daylight_1k.hdr
-/public/env/campus_concrete_diff_1k.jpg
-/public/env/campus_concrete_normal_1k.jpg
+/public/env/campus_concrete_diff_1k.*
+/public/env/campus_concrete_normal_1k.*
 /public/env/campus-visual-assets.json

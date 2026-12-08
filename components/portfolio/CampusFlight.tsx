@@ -340,8 +340,15 @@ export function CampusFlight({
     for(const maps of [concreteMaps,asphaltMaps,grassMaps]){maps.color.dispose();maps.height.dispose();}
     element.dataset.concreteAppearance="procedural";
     void visualAssets.then(assets=>{
-      if(disposed||!assets.concreteColor)return;
+      if(disposed||(!assets.concreteColor&&!assets.concreteNormal))return;
       const loader=new THREE.TextureLoader();
+      let photographicColor=false,photographicNormal=false;
+      const report=()=>{
+        element.dataset.concreteAppearance=photographicColor
+          ?(photographicNormal?"photographic-diffuse-normal":"photographic-diffuse")
+          :(photographicNormal?"procedural-color-photographic-normal":"procedural");
+        concrete.needsUpdate=true;refreshStatic();
+      };
       const configure=(texture:THREE.Texture,srgb:boolean)=>{
         texture.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;
         texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
@@ -349,24 +356,18 @@ export function CampusFlight({
         texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
         texture.needsUpdate=true;
       };
-      loader.load(basePath+"/env/"+assets.concreteColor,texture=>{
+      if(assets.concreteColor)loader.load(basePath+"/env/"+assets.concreteColor,texture=>{
         if(disposed){texture.dispose();return;}
         configure(texture,true);
-        concrete.map?.dispose();
-        concrete.map=texture;concrete.needsUpdate=true;
-        element.dataset.concreteAppearance="photographic-diffuse";
-        refreshStatic();
-        if(!assets.concreteNormal)return;
-        loader.load(basePath+"/env/"+assets.concreteNormal,normal=>{
-          if(disposed){normal.dispose();return;}
-          configure(normal,false);
-          concrete.normalMap=normal;
-          concrete.normalScale.set(.38,.38);
-          concrete.bumpMap?.dispose();concrete.bumpMap=null;
-          concrete.needsUpdate=true;
-          element.dataset.concreteAppearance="photographic-diffuse-normal";
-          refreshStatic();
-        });
+        concrete.map?.dispose();concrete.map=texture;
+        photographicColor=true;report();
+      });
+      if(assets.concreteNormal)loader.load(basePath+"/env/"+assets.concreteNormal,normal=>{
+        if(disposed){normal.dispose();return;}
+        configure(normal,false);
+        concrete.normalMap=normal;concrete.normalScale.set(.38,.38);
+        concrete.bumpMap?.dispose();concrete.bumpMap=null;
+        photographicNormal=true;report();
       });
     });
     const labFloor = new THREE.MeshStandardMaterial({ color: 0x929996, map: concreteTexture, bumpMap: concreteTexture, bumpScale: 0.012, metalness: 0.08, roughness: 0.72 });

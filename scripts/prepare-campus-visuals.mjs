@@ -33,13 +33,28 @@ async function optional(key,work){
 }
 const files=id=>get("https://api.polyhaven.com/files/"+id).then(response=>response.json());
 const concrete=files("concrete_wall_004").catch(()=>null);
+// The file API does not guarantee that each map is offered as JPEG.
+// Preserve the actual file extension and try the available 1K variants.
+async function texture(asset,keys,stem){
+ if(!asset)throw Error("Texture metadata unavailable");
+ const failures=[];
+ for(const key of keys){
+  for(const [format,extension] of [["jpg","jpg"],["jpeg","jpg"],["png","png"],["webp","webp"]]){
+   const record=asset[key]?.["1k"]?.[format];
+   if(!record)continue;
+   try{return await save(record,stem+"."+extension);}
+   catch(error){failures.push(key+"/"+format+": "+error.message);}
+  }
+ }
+ throw Error(failures.join("; ")||"No supported 1K image; available maps: "+Object.keys(asset).join(", "));
+}
 const results=await Promise.all([
  optional("sky",async()=>save((await files("kloppenheim_03_puresky")).hdri?.["1k"]?.hdr,"campus_daylight_1k.hdr")),
- optional("concreteColor",async()=>save((await concrete)?.diff?.["1k"]?.jpg,"campus_concrete_diff_1k.jpg")),
- optional("concreteNormal",async()=>save((await concrete)?.nor_gl?.["1k"]?.jpg,"campus_concrete_normal_1k.jpg"))
+ optional("concreteColor",async()=>texture(await concrete,["diff","diffuse","albedo","basecolor","base_color"],"campus_concrete_diff_1k")),
+ optional("concreteNormal",async()=>texture(await concrete,["nor_gl"],"campus_concrete_normal_1k"))
 ]);
 const manifest=Object.fromEntries(results.filter(([,value])=>value));
-for(const file of ["campus_daylight_1k.hdr","campus_concrete_diff_1k.jpg","campus_concrete_normal_1k.jpg"]){
+for(const file of ["campus_daylight_1k.hdr",...["diff","normal"].flatMap(kind=>["jpg","png","webp"].map(ext=>"campus_concrete_"+kind+"_1k."+ext))]){
  if(!Object.values(manifest).includes(file))await rm(join(dir,file),{force:true});
 }
 await writeFile(join(dir,"campus-visual-assets.json"),JSON.stringify(manifest,null,2)+"\n");
