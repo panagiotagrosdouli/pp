@@ -5,7 +5,10 @@ const path="public/media/duth-neighbour-buildings.json";
 const bbox=[24.9105,41.1365,24.9177,41.1428];
 const validRing=ring=>Array.isArray(ring)&&ring.length>=4&&ring.length<=500&&ring.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0]-24.91409)<=.005&&Math.abs(p[1]-41.13966)<=.005)&&JSON.stringify(ring[0])===JSON.stringify(ring.at(-1));
 const validRoad=r=>Number.isSafeInteger(r.id)&&Array.isArray(r.points)&&r.points.length>=2&&r.points.length<=500&&r.points.every(p=>Array.isArray(p)&&p.length===2&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0]-24.91409)<=.005&&Math.abs(p[1]-41.13966)<=.005)&&Number.isFinite(r.width)&&r.width>=.8&&r.width<=12;
-const valid=d=>d?.source==="openstreetmap"&&Array.isArray(d.buildings)&&d.buildings.length>0&&d.buildings.length<=150&&d.buildings.every(b=>Number.isSafeInteger(b.id)&&b.id!==468190902&&validRing(b.ring)&&Number.isFinite(b.height)&&b.height>=2&&b.height<=40)&&Array.isArray(d.roads)&&d.roads.length<=200&&d.roads.every(validRoad);
+const landKinds=new Set(["wood","scrub","grassland","forest","meadow","grass","farmland","orchard","parking"]);
+const validLand=r=>Number.isSafeInteger(r.id)&&landKinds.has(r.kind)&&validRing(r.ring);
+const validTree=t=>Number.isSafeInteger(t.id)&&Number.isFinite(t.lon)&&Number.isFinite(t.lat)&&Math.abs(t.lon-24.91409)<=.005&&Math.abs(t.lat-41.13966)<=.005;
+const valid=d=>d?.source==="openstreetmap"&&Array.isArray(d.buildings)&&d.buildings.length>0&&d.buildings.length<=150&&d.buildings.every(b=>Number.isSafeInteger(b.id)&&b.id!==468190902&&validRing(b.ring)&&Number.isFinite(b.height)&&b.height>=2&&b.height<=40)&&Array.isArray(d.roads)&&d.roads.length<=200&&d.roads.every(validRoad)&&Array.isArray(d.landcover)&&d.landcover.length<=100&&d.landcover.every(validLand)&&Array.isArray(d.trees)&&d.trees.length<=500&&d.trees.every(validTree);
 try{
  let cached;
  try{cached=JSON.parse(await readFile(path,"utf8"));}catch{}
@@ -41,11 +44,24 @@ try{
    const r={id:way.id,kind,points:way.nodes.map(n=>nodes.get(n)),width:tagged?measured:assumedWidths[kind],widthSource:tagged?"osm-width-tag":"class-based-assumption"};
    if(validRoad(r))roads.push(r);
   }
-  const data={source:"openstreetmap",roads:roads.slice(0,200),attribution:"© OpenStreetMap contributors",license:"ODbL 1.0",url,buildings:buildings.slice(0,150)};
+  const landcover=[],trees=[];
+  for(const e of raw.elements){
+   if(e.type==="node"&&e.tags?.natural==="tree"){
+    const tree={id:e.id,lon:e.lon,lat:e.lat};
+    if(validTree(tree))trees.push(tree);
+   }
+   if(e.type!=="way"||!Array.isArray(e.nodes))continue;
+   const kind=e.tags?.amenity==="parking"?"parking":e.tags?.natural||e.tags?.landuse;
+   if(!landKinds.has(kind))continue;
+   const area={id:e.id,kind,ring:e.nodes.map(n=>nodes.get(n))};
+   if(validLand(area))landcover.push(area);
+  }
+  const data={source:"openstreetmap",landcover:landcover.slice(0,100),trees:trees.slice(0,500),roads:roads.slice(0,200),attribution:"© OpenStreetMap contributors",license:"ODbL 1.0",url,buildings:buildings.slice(0,150)};
   if(!valid(data))throw Error("No validated nearby building outlines");
   await writeFile(path+".tmp",JSON.stringify(data)+"\n");await rename(path+".tmp",path);
   console.log("Campus neighbour footprints:",data.buildings.length,"height tags:",data.buildings.filter(b=>b.heightSource==="osm-height-tag").length);
   console.log("Campus mapped road centerlines:",data.roads.length);
+  console.log("Campus mapped landcover polygons:",data.landcover.length,"mapped individual trees:",data.trees.length);
  }
 }catch(error){
  console.warn("Optional campus neighbour footprints unavailable:",error.message);

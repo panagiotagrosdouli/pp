@@ -1157,9 +1157,10 @@ export function CampusFlight({
         // footprint if unavailable and no changes to the experimental surfaces.
         element.dataset.neighbourBuildingCount="0";
         element.dataset.mappedRoadCount="0";
+        element.dataset.mappedLandcoverCount="0";element.dataset.mappedTreeCount="0";
         void fetch(basePath+"/media/duth-neighbour-buildings.json",{signal:footprintAbort.signal})
           .then(response=>{if(!response.ok)throw Error("neighbour footprints unavailable");return response.json();})
-          .then((data:{source:string;buildings:{id:number;ring:number[][];height:number;roofColor?:string}[];roads?:{id:number;points:number[][];width:number;kind:string}[]})=>{
+          .then((data:{source:string;buildings:{id:number;ring:number[][];height:number;roofColor?:string}[];roads?:{id:number;points:number[][];width:number;kind:string}[];landcover?:{id:number;kind:string;ring:number[][]}[];trees?:{id:number;lon:number;lat:number}[]})=>{
             if(disposed||data.source!=="openstreetmap"||!Array.isArray(data.buildings)||data.buildings.length>150)return;
             const context=new THREE.Group();context.name="OSM surrounding buildings (context only)";
             const wallMat=material(0xd6d5ce,0,.94),defaultRoof=material(0xb7b7ad,0,.92);
@@ -1183,6 +1184,47 @@ export function CampusFlight({
             const protectedBounds=new THREE.Box2(
               new THREE.Vector2(planBounds.min.x-22,planBounds.min.z-22),
               new THREE.Vector2(planBounds.max.x+22,planBounds.max.z+22));
+            // Mapped surface polygons and individual tree locations only.
+            // Their colors, tree sizes and species are illustrative, not survey data.
+            const landColors:Record<string,number>={wood:0x606e4e,forest:0x606e4e,scrub:0x798260,grassland:0x8c946c,grass:0x8c946c,meadow:0x93966d,farmland:0xa99d7d,orchard:0x858d65,parking:0x85837d};
+            const toWorld=(lon:number,lat:number)=>new THREE.Vector2((lon-24.91409)*111319.49*Math.cos(41.13966*Math.PI/180)+3,-(lat-41.13966)*111319.49-10);
+            const validPoint=(lon:number,lat:number)=>Number.isFinite(lon)&&Number.isFinite(lat)&&Math.abs(lon-24.91409)<=.005&&Math.abs(lat-41.13966)<=.005;
+            let landcoverCount=0;
+            for(const area of Array.isArray(data.landcover)?data.landcover.slice(0,100):[]){
+              if(!Object.hasOwn(landColors,area.kind)||!Array.isArray(area.ring)||area.ring.length<4||area.ring.length>500||
+                area.ring.some(p=>!Array.isArray(p)||p.length!==2||!validPoint(p[0],p[1])))continue;
+              const polygon=area.ring.slice(0,-1).map(([lon,lat])=>toWorld(lon,lat));
+              if(Math.abs(THREE.ShapeUtils.area(polygon))<1)continue;
+              // Keep the entire mapped patch outside the local experiment.
+              if(new THREE.Box2().setFromPoints(polygon).intersectsBox(protectedBounds))continue;
+              const shape=new THREE.Shape(polygon.map(p=>new THREE.Vector2(p.x,-p.y)));
+              const geo=new THREE.ShapeGeometry(shape);geo.rotateX(-Math.PI/2);
+              const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:landColors[area.kind],roughness:1,side:THREE.DoubleSide}));
+              mesh.position.y=-.14+landcoverCount*.00005;mesh.receiveShadow=true;mesh.name="OSM landcover "+area.id+" "+area.kind;scene.add(mesh);landcoverCount++;
+            }
+            const mappedTrees=(Array.isArray(data.trees)?data.trees.slice(0,500):[]).filter(t=>validPoint(t.lon,t.lat)&&!protectedBounds.clone().expandByScalar(5).containsPoint(toWorld(t.lon,t.lat)));
+            if(mappedTrees.length){
+              const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.13,.21,2.4,8),material(0x75634d,0,.98),mappedTrees.length);
+              const crown=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,2),material(0x61754c,0,.96),mappedTrees.length*3);
+              const obj=new THREE.Object3D(),color=new THREE.Color();
+              mappedTrees.forEach((t,i)=>{
+                const p=toWorld(t.lon,t.lat),seed=((t.id%997)+997)%997/997;
+                obj.position.set(p.x,1.05,p.y);obj.scale.set(1,1+seed*.5,1);obj.updateMatrix();trunk.setMatrixAt(i,obj.matrix);
+                for(let j=0;j<3;j++){
+                  const angle=seed*6.28+j*2.094;
+                  obj.position.set(p.x+Math.cos(angle)*.65,2.8+seed*1.1+j*.35,p.y+Math.sin(angle)*.65);
+                  obj.rotation.set(0,angle,0);obj.scale.set(1.35+seed*.8,1.3+seed*.7,1.35+seed*.8);obj.updateMatrix();
+                  crown.setMatrixAt(i*3+j,obj.matrix);color.setHSL(.23+seed*.06,.23+seed*.15,.30+j*.025);crown.setColorAt(i*3+j,color);
+                }
+                obj.rotation.set(0,0,0);
+              });
+              trunk.instanceMatrix.needsUpdate=true;crown.instanceMatrix.needsUpdate=true;
+              if(crown.instanceColor)crown.instanceColor.needsUpdate=true;
+              trunk.computeBoundingSphere();crown.computeBoundingSphere();trunk.receiveShadow=true;crown.receiveShadow=true;
+              trunk.name="Mapped tree trunks (illustrative dimensions)";crown.name="Mapped tree crowns (illustrative form)";
+              scene.add(trunk,crown);
+            }
+            element.dataset.mappedLandcoverCount=String(landcoverCount);element.dataset.mappedTreeCount=String(mappedTrees.length);
             for(const r of Array.isArray(data.roads)?data.roads.slice(0,200):[]){
               if(!Array.isArray(r.points)||r.points.length<2||r.points.length>500||
                 !Number.isFinite(r.width)||r.width<.8||r.width>12||
@@ -1212,8 +1254,9 @@ export function CampusFlight({
               mesh.name="Mapped OSM road context";mesh.receiveShadow=true;scene.add(mesh);
             }
             element.dataset.mappedRoadCount=String(mappedRoadCount);
-            if(count){scene.add(context);element.dataset.neighbourBuildingCount=String(count);refreshStatic();}
+            if(count){scene.add(context);element.dataset.neighbourBuildingCount=String(count);}
             else{wallMat.dispose();defaultRoof.dispose();}
+            refreshStatic();
           }).catch(()=>{if(!disposed)element.dataset.neighbourBuildingCount="0";});
         // Optional SRTM v3 elevation samples around the real ECE coordinates.
         // Only the distant visual context uses these elevations. The campus
