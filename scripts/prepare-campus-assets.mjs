@@ -23,3 +23,6 @@ if(!validOutline())throw new Error("Missing or invalid ECE mapped assets");
 if(!existsSync(photo)||createHash("sha1").update(readFileSync(photo)).digest("hex")!==expected)run("bash",["scripts/fetch-campus-photo.sh"]);
 if(createHash("sha1").update(readFileSync(photo)).digest("hex")!==expected)throw new Error("Campus photo checksum mismatch");
 console.log("Campus reference photograph and OSM geometry verified for production build.");
+
+// Optional photographic rendering assets; procedural materials remain a safe fallback.
+await import('./prepare-campus-visuals.mjs');

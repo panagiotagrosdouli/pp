@@ -205,22 +205,36 @@ export function CampusFlight({
     }));
     sky.scale.setScalar(100);sky.frustumCulled=false;sky.renderOrder=-100;scene.add(sky);
     let environmentTexture: THREE.DataTexture | undefined;
+    type VisualAssets = {sky?:string; concreteColor?:string; concreteNormal?:string};
+    const visualAssets:Promise<VisualAssets> = fetch(basePath+"/env/campus-visual-assets.json")
+      .then(response=>response.ok?response.json() as Promise<VisualAssets>:{}).catch(()=>({}));
     element.dataset.environmentReady = "loading";
-    new RGBELoader().load(
-      basePath + "/env/university_workshop_1k.hdr",
-      (texture) => {
+    element.dataset.environmentSource = "loading";
+    const loadEnvironment=(name:string,outdoor:boolean)=>{
+      new RGBELoader().load(basePath+"/env/"+name,texture=>{
+        if(disposed){texture.dispose();return;}
         environmentTexture = texture;
         texture.mapping = THREE.EquirectangularReflectionMapping;
         scene.environment = texture;
-        // The supplied HDR is a workshop rather than an outdoor light probe.
-        // Use it as restrained reflection fill, not the primary daylight source.
-        scene.environmentIntensity = 0.26;
-        element.dataset.environmentReady = "true";
+        scene.environmentIntensity = outdoor?.38:.26;
+        if(outdoor){
+          // A generic photographed midday sky, not a photograph of Xanthi.
+          scene.background=texture;
+          scene.backgroundIntensity=.78;
+          sky.visible=false;
+        }
+        element.dataset.environmentSource=outdoor?"photographic-outdoor":"workshop-fallback";
+        element.dataset.environmentReady="true";
         refreshStatic();
-      },
-      undefined,
-      () => { element.dataset.environmentReady = "false"; },
-    );
+      },undefined,()=>{
+        if(disposed)return;
+        if(outdoor)loadEnvironment("university_workshop_1k.hdr",false);
+        else{element.dataset.environmentReady="false";element.dataset.environmentSource="procedural-sky";}
+      });
+    };
+    void visualAssets.then(assets=>{
+      if(!disposed)loadEnvironment(assets.sky??"university_workshop_1k.hdr",Boolean(assets.sky));
+    });
     scene.fog = new THREE.Fog(0xc5cbd0, 75, 170);
     const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 180);
     camera.position.set(0, 3.8, 11);
@@ -324,6 +338,37 @@ export function CampusFlight({
     const labWall = new THREE.MeshStandardMaterial({ color: 0xffffff, map: concreteTexture, bumpMap: concreteTexture, bumpScale: 0.006, roughness: 0.83 });
     applySurfaceMaps(concrete,concreteMaps,6,.012);
     for(const maps of [concreteMaps,asphaltMaps,grassMaps]){maps.color.dispose();maps.height.dispose();}
+    element.dataset.concreteAppearance="procedural";
+    void visualAssets.then(assets=>{
+      if(disposed||!assets.concreteColor)return;
+      const loader=new THREE.TextureLoader();
+      const configure=(texture:THREE.Texture,srgb:boolean)=>{
+        texture.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;
+        texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+        texture.repeat.set(6,6);
+        texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+        texture.needsUpdate=true;
+      };
+      loader.load(basePath+"/env/"+assets.concreteColor,texture=>{
+        if(disposed){texture.dispose();return;}
+        configure(texture,true);
+        concrete.map?.dispose();
+        concrete.map=texture;concrete.needsUpdate=true;
+        element.dataset.concreteAppearance="photographic-diffuse";
+        refreshStatic();
+        if(!assets.concreteNormal)return;
+        loader.load(basePath+"/env/"+assets.concreteNormal,normal=>{
+          if(disposed){normal.dispose();return;}
+          configure(normal,false);
+          concrete.normalMap=normal;
+          concrete.normalScale.set(.38,.38);
+          concrete.bumpMap?.dispose();concrete.bumpMap=null;
+          concrete.needsUpdate=true;
+          element.dataset.concreteAppearance="photographic-diffuse-normal";
+          refreshStatic();
+        });
+      });
+    });
     const labFloor = new THREE.MeshStandardMaterial({ color: 0x929996, map: concreteTexture, bumpMap: concreteTexture, bumpScale: 0.012, metalness: 0.08, roughness: 0.72 });
     const labGlass = new THREE.MeshPhysicalMaterial({ color: 0x45646a, metalness: 0.24, roughness: 0.18, transmission: 0, transparent: true, opacity: 0.7, side: THREE.DoubleSide });
     const facadeGlass = new THREE.MeshPhysicalMaterial({ color: 0x7f989b, metalness: 0.34, roughness: 0.21, transmission: 0, transparent: true, opacity: 0.78 });
@@ -519,6 +564,7 @@ export function CampusFlight({
     const columnRed = material(0xb24d32,0.06,0.67);
     const entranceGlass = new THREE.MeshStandardMaterial({color:0x557c88,metalness:0.35,roughness:0.24});
     const paving = material(0xc9c6bb,0,0.92);
+    applySurfaceMaps(paving,concreteMaps,5,.009);
     box(9,0.06,12,-10.4,0.055,-1.7,paving);
     const entryCanopy = box(3.2,0.28,7.6,-3.45,3.8,-9,concrete);
     registerObstacle("A-entry-canopy",entryCanopy);
@@ -967,14 +1013,16 @@ export function CampusFlight({
         coverGeometry.setAttribute("position",new THREE.Float32BufferAttribute([-.045,0,0,.045,0,0,.012,.22,0,0,0,-.045,0,0,.045,0,.18,.012],3));
         coverGeometry.computeVertexNormals();
         const coverMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,side:THREE.DoubleSide});
-        const cover=new THREE.InstancedMesh(coverGeometry,coverMaterial,480);
+        const cover=new THREE.InstancedMesh(coverGeometry,coverMaterial,720);
         const blade=new THREE.Object3D(),bladeColor=new THREE.Color();
         let coverCount=0,seed=1337;
         const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-        for(let attempt=0;attempt<3500&&coverCount<480;attempt++){
+        for(let attempt=0;attempt<5200&&coverCount<720;attempt++){
           const x=-8.5+17*random(),z=-6.8+13.6*random();
           if(!insideBed(x,z))continue;
-          const size=.35+random()*.85;
+          const patch=.5+.5*Math.sin(x*1.13+Math.cos(z*.91)*1.6);
+          if(random()>.30+patch*.65)continue;
+          const size=.28+random()*.95;
           blade.position.set(x,.03,z);blade.rotation.set(0,random()*Math.PI*2,0);blade.scale.set(size,size,size);blade.updateMatrix();
           cover.setMatrixAt(coverCount,blade.matrix);
           bladeColor.setHSL(.16+random()*.09,.18+random()*.17,.25+random()*.16);cover.setColorAt(coverCount++,bladeColor);
@@ -2040,7 +2088,7 @@ export function CampusFlight({
         <span ref={storyMarker}>01 / THE BEGINNING</span>
         <strong ref={storyTitle}>Hello. I&apos;m Panagiota.</strong>
         <p ref={storyText} aria-live="polite">{"And this… is my world. Instead of asking you to read about me, I'd like to take you on a little journey. This is Democritus University of Thrace, in Xanthi, Greece, where I studied Electrical and Computer Engineering from 2020 to 2026."}</p>
-        <small>ECE buildings A &amp; B only · mapped footprint where available · estimated heights · 6-DOF simulated flight · finite-range synthetic LiDAR</small>
+        <small>ECE buildings A &amp; B · mapped footprint, estimated elevations · simulated 6-DOF flight and LiDAR</small>
       </div>
       {intro && <dialog ref={referenceDialog} aria-labelledby="campus-reference-title" onClose={()=>flightKeys.current.clear()} style={{width:"min(92vw, 900px)",maxHeight:"86dvh",overflow:"auto",background:"#f5f4ef",color:"#222",border:"1px solid #aaa",borderRadius:8,padding:20}}>
         <button type="button" onClick={()=>referenceDialog.current?.close()} style={{float:"right"}}>Return to simulation</button>
