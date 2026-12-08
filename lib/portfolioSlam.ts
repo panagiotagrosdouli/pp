@@ -2,6 +2,8 @@ import {detectRevisit,correctChain,relativeError,type Keyframe} from "./slamGrap
 // Educational 2-D lidar SLAM: noisy odometry, scan-to-map matching and log-odds occupancy mapping.
 export type Pose={x:number;y:number;a:number};
 export type Segment=readonly [number,number,number,number];
+export type GroundPolygon=readonly (readonly [number,number])[];
+export type GroundWorld={segments:readonly Segment[];polygons:readonly GroundPolygon[]};
 export type Beam={a:number;r:number;hit:boolean};
 export const W=900,H=500,CELL=10,NX=90,NY=50,RANGE=230;
 // Photo-inspired courtyard: north facade, east walkway edge, and a tapered lawn island.
@@ -15,8 +17,8 @@ export const lawns=[lawn,sideLawn] as const;
 export const walls:Segment[]=[[40,40,860,40],[860,40,860,460],[860,460,40,460],[40,460,40,40],...lawns.flatMap(poly=>poly.map(([x,y],k):Segment=>[x,y,...poly[(k+1)%poly.length]]))];
 
 const cross=(ax:number,ay:number,bx:number,by:number)=>ax*by-ay*bx;
-export function ray(p:Pose,a:number):Beam{const dx=Math.cos(p.a+a),dy=Math.sin(p.a+a);let r=RANGE;for(const [x,y,X,Y] of walls){const sx=X-x,sy=Y-y,d=cross(dx,dy,sx,sy);if(Math.abs(d)<1e-8)continue;const t=cross(x-p.x,y-p.y,sx,sy)/d,u=cross(x-p.x,y-p.y,dx,dy)/d;if(t>=0&&u>=0&&u<=1&&t<r)r=t;}return {a,r,hit:r<RANGE};}
-export function scan(p:Pose){return Array.from({length:90},(_,i)=>ray(p,i*Math.PI*2/90));}
+export function ray(p:Pose,a:number,segments:readonly Segment[]=walls):Beam{const dx=Math.cos(p.a+a),dy=Math.sin(p.a+a);let r=RANGE;for(const [x,y,X,Y] of segments){const sx=X-x,sy=Y-y,d=cross(dx,dy,sx,sy);if(Math.abs(d)<1e-8)continue;const t=cross(x-p.x,y-p.y,sx,sy)/d,u=cross(x-p.x,y-p.y,dx,dy)/d;if(t>=0&&u>=0&&u<=1&&t<r)r=t;}return {a,r,hit:r<RANGE};}
+export function scan(p:Pose,segments:readonly Segment[]=walls){return Array.from({length:90},(_,i)=>ray(p,i*Math.PI*2/90,segments));}
 export function index(x:number,y:number){const i=Math.floor(x/CELL),j=Math.floor(y/CELL);return i>=0&&i<NX&&j>=0&&j<NY?j*NX+i:-1;}
 export function integrate(map:Float32Array,p:Pose,beams:Beam[]){for(const b of beams){const dx=Math.cos(p.a+b.a),dy=Math.sin(p.a+b.a);let prev=-1;for(let r=0;r<b.r-8;r+=5){const k=index(p.x+r*dx,p.y+r*dy);if(k>=0&&k!==prev){map[k]=Math.max(-4,map[k]-.35);prev=k;}}if(b.hit){const k=index(p.x+b.r*dx,p.y+b.r*dy);if(k>=0)map[k]=Math.min(4,map[k]+.85);}}}
 // Interpolate occupied evidence at grid-cell centres rather than rewarding
@@ -68,15 +70,23 @@ export function insidePolygon(x:number,y:number,polygon:readonly (readonly [numb
   }
   return inside;
 }
-export function canMove(p:Pose){return p.x>40&&p.x<860&&p.y>40&&p.y<460&&!lawns.some(poly=>insidePolygon(p.x,p.y,poly))&&walls.every(([x,y,X,Y])=>{const dx=X-x,dy=Y-y,t=Math.max(0,Math.min(1,((p.x-x)*dx+(p.y-y)*dy)/(dx*dx+dy*dy)));return Math.hypot(p.x-x-t*dx,p.y-y-t*dy)>19;});}
+// The same ground-level polygons used to render mapped building masses are
+// included as sensor/collision surfaces; the estimator only receives range data.
+export function createGroundWorld(polygons:readonly GroundPolygon[]=[]):GroundWorld{
+ const usable=polygons.filter(p=>p.length>=3&&p.every(q=>q.every(Number.isFinite)));
+ const edges=usable.flatMap(poly=>poly.map(([x,y],i):Segment=>[x,y,...poly[(i+1)%poly.length]]).filter(([x,y,X,Y])=>Math.hypot(X-x,Y-y)>1e-8));
+ return {segments:[...walls,...edges],polygons:usable};
+}
+const defaultWorld=createGroundWorld();
+export function canMove(p:Pose,world:GroundWorld=defaultWorld){return p.x>40&&p.x<860&&p.y>40&&p.y<460&&!lawns.some(poly=>insidePolygon(p.x,p.y,poly))&&!world.polygons.some(poly=>insidePolygon(p.x,p.y,poly))&&world.segments.every(([x,y,X,Y])=>{const dx=X-x,dy=Y-y,t=Math.max(0,Math.min(1,((p.x-x)*dx+(p.y-y)*dy)/(dx*dx+dy*dy)));return Math.hypot(p.x-x-t*dx,p.y-y-t*dy)>19;});}
 export const route=[{x:100,y:380},{x:155,y:220},{x:210,y:95},{x:450,y:95},{x:750,y:95},{x:758,y:260},{x:750,y:400},{x:450,y:400},{x:100,y:380}];
 
 // Synthetic camera: project a textured planar scene into a forward pinhole view.
 // Pixel-domain Sobel gradient magnitude; independent of the occupancy estimator.
-export function cameraFrame(p:Pose,width=160,height=80){
+export function cameraFrame(p:Pose,width=160,height=80,segments:readonly Segment[]=walls){
   const rgb=new Uint8ClampedArray(width*height*4), gray=new Float32Array(width*height);
   for(let x=0;x<width;x++){
-    const angle=Math.atan((2*x/width-1)*Math.tan(Math.PI/4)), b=ray(p,angle);
+    const angle=Math.atan((2*x/width-1)*Math.tan(Math.PI/4)), b=ray(p,angle,segments);
     const depth=b.r*Math.cos(angle), half=Math.min(height*2,2200/Math.max(8,depth));
     const hx=p.x+b.r*Math.cos(p.a+angle),hy=p.y+b.r*Math.sin(p.a+angle);
     for(let y=0;y<height;y++){
@@ -105,8 +115,8 @@ export function wheelTravel(distance: number, turn: number, radius: number, sepa
   return {left:(distance + separation * turn / 2) / radius, right:(distance - separation * turn / 2) / radius};
 }
 // Seeded Gaussian range noise, independent of the estimator. No-return beams stay no-return.
-export function noisyScan(p: Pose, random: () => number, sigma = 1.2): Beam[] {
-  return scan(p).map(b => {
+export function noisyScan(p: Pose, random: () => number, sigma = 1.2,segments:readonly Segment[]=walls): Beam[] {
+  return scan(p,segments).map(b => {
     if (!b.hit) return b;
     const z = Math.sqrt(-2 * Math.log(Math.max(1e-12, random()))) * Math.cos(2 * Math.PI * random());
     const r = Math.max(0, Math.min(RANGE, b.r + sigma * z));
@@ -187,12 +197,15 @@ export function angleResidual(a:number,b:number) { return Math.atan2(Math.sin(a-
 export const SLAM_DT=1/60;
 export const SLAM_SCAN_TICKS=8;
 export type DriveCommand={speed:number;turn:number};
-export function createCourtyardSimulation(seed=2026,rangeSigma=1.2) {
-  const truth:Pose={...route[0],a:-1.2};
+export function createCourtyardSimulation(seed=2026,rangeSigma=1.2,polygons:readonly GroundPolygon[]=[]) {
+  const world=createGroundWorld(polygons);
+  const candidates=[...route,...Array.from({length:19},(_,j)=>Array.from({length:39},(_,i)=>({x:70+i*20,y:70+j*20}))).flat()];
+  const initial=candidates.find(p=>canMove({...p,a:-1.2},world));
+  const truth:Pose={...(initial??route[0]),a:-1.2};
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-  const map=new Float32Array(NX*NY),beams=noisyScan(truth,random,rangeSigma);
+  const map=new Float32Array(NX*NY),beams=initial?noisyScan(truth,random,rangeSigma,world.segments):[];
   integrate(map,truth,beams); // known initial pose, not subsequent ground truth
-  return {truth,estimate:{...truth},odometry:{...truth},biasedOdometry:{...truth},rawOdometry:{...truth},truthTrail:[{...truth}] as Pose[],rawTrail:[{...truth}] as Pose[],rawSquaredError:0,
+  return {world,available:Boolean(initial),truth,estimate:{...truth},odometry:{...truth},biasedOdometry:{...truth},rawOdometry:{...truth},truthTrail:[{...truth}] as Pose[],rawTrail:[{...truth}] as Pose[],rawSquaredError:0,
     scanPose:{...truth},map,beams,random,rangeSigma,keyframes:[{pose:{...truth},beams,scan:0}] as Keyframe[],loopClosures:0,lastLoopScan:-60,rpeSquared:0,rpeAngleSquared:0,rpeSamples:0,trail:[{...truth}] as Pose[],
     waypoint:1,scans:0,steps:0,time:0,squaredError:0,baselineSquaredError:0,headingSquaredError:0,linearVelocity:0,
     angularVelocity:0,leftWheel:0,rightWheel:0,blockedSteps:0,limited:false,
@@ -200,6 +213,7 @@ export function createCourtyardSimulation(seed=2026,rangeSigma=1.2) {
 }
 export type CourtyardSimulation=ReturnType<typeof createCourtyardSimulation>;
 export function advanceCourtyardSimulation(sim:CourtyardSimulation,command?:DriveCommand) {
+  if(!sim.available)return false;
   const dt=SLAM_DT;
   let speed=0,turn=0;
   if(command){speed=command.speed;turn=command.turn;}
@@ -231,7 +245,7 @@ export function advanceCourtyardSimulation(sim:CourtyardSimulation,command?:Driv
   sim.angularVelocity+=Math.max(-12*dt,Math.min(12*dt,turn-sim.angularVelocity));
   const yawDelta=sim.angularVelocity*dt,requestedDistance=sim.linearVelocity*dt;
   const next=advancePose(sim.truth,requestedDistance,yawDelta);
-  const moved=canMove(next)&&canMove(advancePose(sim.truth,requestedDistance/2,yawDelta/2));
+  const moved=canMove(next,sim.world)&&canMove(advancePose(sim.truth,requestedDistance/2,yawDelta/2),sim.world);
   sim.truth=moved?next:advancePose(sim.truth,0,yawDelta);
   if(!moved){sim.linearVelocity=0;sim.blockedSteps++;}
   const distance=moved?requestedDistance:0;
@@ -243,7 +257,7 @@ export function advanceCourtyardSimulation(sim:CourtyardSimulation,command?:Driv
   sim.steps++;sim.time=sim.steps*dt;
   if(sim.steps%SLAM_SCAN_TICKS!==0)return false;
   sim.scanPose={...sim.truth};
-  sim.beams=noisyScan(sim.scanPose,sim.random,sim.rangeSigma);
+  sim.beams=noisyScan(sim.scanPose,sim.random,sim.rangeSigma,sim.world.segments);
   sim.estimate=match(sim.map,sim.odometry,sim.beams);
   sim.odometry={...sim.estimate};
   const diagnostic=scanSupport(sim.map,sim.estimate,sim.beams);

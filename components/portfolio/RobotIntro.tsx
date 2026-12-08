@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createCourtyardSimulation, advanceCourtyardSimulation, courtyardRouteComplete, SLAM_DT, SCENE_SCALE, simulationDiagnostics, occupancyProbability, route, cameraFrame, W, H, CELL, NX, NY } from "@/lib/portfolioSlam";
+import { createCourtyardSimulation, advanceCourtyardSimulation, courtyardRouteComplete, SLAM_DT, SCENE_SCALE, simulationDiagnostics, occupancyProbability, route, cameraFrame, W, H, CELL, NX, NY, type GroundPolygon } from "@/lib/portfolioSlam";
 import dynamic from "next/dynamic";
 
 const CampusFlight = dynamic(() => import("./CampusFlight").then(module => module.CampusFlight), { ssr: false });
@@ -26,6 +26,7 @@ function markIntroductionSeen() {
 export function RobotIntro() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [active, setActive] = useState(false);
+  const [mappedGround,setMappedGround]=useState<GroundPolygon[]>([]);
   const [bootstrapped,setBootstrapped]=useState(false);
   const [automatic, setAutomatic] = useState(false);
   const [flight, setFlight] = useState(false);
@@ -50,6 +51,7 @@ export function RobotIntro() {
   useEffect(() => { engineeringRef.current = engineering; }, [engineering]);
 
   const finish = () => {
+    setMappedGround([]);
     flightPending.current = false;
     markIntroductionSeen();
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -97,6 +99,7 @@ export function RobotIntro() {
 
   useEffect(() => {
     const launch = () => {
+      setMappedGround([]);
       briefPreview.current=true;
       setAutomatic(true);
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -117,6 +120,7 @@ export function RobotIntro() {
       setFlight(true);
     };
     const launchSlam = () => {
+      setMappedGround([]);
       briefPreview.current=false;
       setAutomatic(false);
       flightPending.current = false;
@@ -153,7 +157,7 @@ export function RobotIntro() {
     const context = element?.getContext("2d");
     if (!element || !context) return;
 
-    const sim=createCourtyardSimulation();
+    const sim=createCourtyardSimulation(2026,1.2,mappedGround);
     const map=sim.map;
     const pressed = keys.current;
     const cameraCanvas = document.createElement("canvas");
@@ -223,7 +227,7 @@ export function RobotIntro() {
         mapDirty=true;
         observedCells=map.reduce((count,value)=>count+(Math.abs(value)>.2?1:0),0);
         if(engineeringRef.current){
-          const image=cameraFrame(sim.scanPose);
+          const image=cameraFrame(sim.scanPose,160,80,sim.world.segments);
           edgeCount=image.features;
           if(cameraContext&&cameraPixels){cameraPixels.data.set(image.rgb);cameraContext.putImageData(cameraPixels,0,0);}
           if(edgeContext&&edgePixels){edgePixels.data.set(image.edges);edgeContext.putImageData(edgePixels,0,0);}
@@ -337,7 +341,7 @@ export function RobotIntro() {
       window.removeEventListener("blur", clearKeys);
       pressed.clear();
     };
-  }, [active, run]);
+  }, [active, run, mappedGround]);
 
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("pg-slam-state", { detail: { active } }));
@@ -409,6 +413,7 @@ export function RobotIntro() {
         setActive(true);
       }}
       onSkip={finish}
+      onMappedGround={setMappedGround}
     />}
     {active && <div className="pg-intro-overlay" data-stage={stage} data-waypoint={stats.waypoint} data-sim-time={stats.simTime.toFixed(2)} data-blocked-steps={stats.blocked} data-route-complete={stats.routeComplete} data-preview-complete={automatic&&stage===3&&stats.simTime>=10} role="dialog" aria-labelledby="beyond-map-title" aria-modal="false">
       <div className="pg-intro-top">
@@ -427,7 +432,7 @@ export function RobotIntro() {
         </div>}
       </div>
       <div className="pg-intro-bottom">
-        <span>SYNTHETIC 2D SLAM · {stats.scans} scans · {stats.cells} observed cells · {stats.waypoint}/{route.length-1} waypoints</span>
+        <span>{mappedGround.length?"MAPPED BUILDING + APPROXIMATE COURTYARD SLAM":"SYNTHETIC 2D SLAM"} · {stats.scans} scans · {stats.cells} observed cells · {stats.waypoint}/{route.length-1} waypoints</span>
         <div>
           <button type="button" onClick={() => { briefPreview.current=false; setAutomatic(false); engineeringRef.current = !engineeringRef.current; doneAtRef.current = 0; setEngineering(engineeringRef.current); }} aria-expanded={engineering}>{engineering ? "Hide engineering details" : "Engineering details"}</button>
           <button type="button" onClick={() => setManualMode(!manualRef.current)}>{manual ? "Autonomous demo" : "Drive simulation"}</button>

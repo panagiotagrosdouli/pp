@@ -18,3 +18,7 @@ The render now represents three above-ground window levels and corrects outward 
 ## To achieve survey-grade accuracy
 
 Acquire permission to use as-built CAD/BIM or measured terrestrial/aerial LiDAR, calibrated overlapping photographs of every elevation and roof, and surveyed control points. Compare registered geometry against independent checkpoints and publish dimensional deviations and coverage. Do not equate reported gross floor area with polygon footprint area.
+
+## Immersive simulation integration
+
+The existing campus experience now integrates a generic SI-parameterized quadrotor rigid-body model with body angular rates, normalized quaternion attitude, bounded independent rotor thrusts, gravity and quadratic drag. The automated survey and manual commands use the same numerical dynamics; the swept collision envelope is conservative, not a contact dynamics or hardware validation. The photo and OSM outline remain source-derived; height, bridge supports, local courtyard alignment and surface appearance remain approximate. Ground-level polygons produced from the mapped building extrusion are shared with the existing courtyard range sensor and collision world; the same synthetic LiDAR measurements feed the occupancy map and scan matcher, without exposing the source polygons to the estimator. This does not constitute a survey-grade campus digital twin, and the synthetic courtyard perimeter and lawns are retained pending measured plans. 
