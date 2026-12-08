@@ -2,14 +2,14 @@ import {Matrix4,Quaternion,Vector3,Box3} from "three";
 
 // Three.js right-handed frame: x east, y up, z south. SI units in mapped scene.
 // Generic quadrotor parameters, not a calibrated model of a named aircraft.
-export const CAMPUS_DRONE={mass:1.2,gravity:9.81,arm:.18,reaction:.015,drag:.16,step:.005,maxTilt:28*Math.PI/180} as const;
+export const CAMPUS_DRONE={mass:1.2,gravity:9.81,arm:.18,reaction:.015,drag:.16,step:.005,maxTilt:20*Math.PI/180,maxJerk:4,maxYawRate:.65,motorTau:.045} as const;
 const {mass:m,gravity:g,arm:l,reaction:k,drag:c}=CAMPUS_DRONE;
 const weight=m*g, J=new Vector3(.025,.045,.025), up=new Vector3(0,1,0);
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
-export type FlightDynamics={attitude:Quaternion;omega:Vector3;thrust:number;rotorThrusts:[number,number,number,number]};
-export function createFlightDynamics():FlightDynamics{return {attitude:new Quaternion(),omega:new Vector3(),thrust:0,rotorThrusts:[0,0,0,0]};}
+export type FlightDynamics={attitude:Quaternion;omega:Vector3;commandAcceleration:Vector3;commandYaw:number;thrust:number;rotorThrusts:[number,number,number,number]};
+export function createFlightDynamics():FlightDynamics{return {attitude:new Quaternion(),omega:new Vector3(),commandAcceleration:new Vector3(),commandYaw:0,thrust:0,rotorThrusts:[weight/4,weight/4,weight/4,weight/4]};}
 export function stopFlightDynamics(state:FlightDynamics,velocity:Vector3){
- velocity.set(0,0,0);state.omega.set(0,0,0);
+ velocity.set(0,0,0);state.omega.set(0,0,0);state.commandAcceleration.set(0,0,0);
 }
 // Cascaded velocity/attitude PD control, bounded rotor thrust, rigid-body Euler equations.
 // Body angular rates are integrated in body coordinates; quaternion is normalized each step.
@@ -22,12 +22,16 @@ export function advanceFlightDynamics(state:FlightDynamics,velocity:Vector3,targ
  const basis=new Matrix4(),desiredQ=new Quaternion(),error=new Quaternion(),increment=new Quaternion();
  for(let i=0;i<n;i++){
   dragForce.set(-c*velocity.x*Math.abs(velocity.x),-c*velocity.y*Math.abs(velocity.y),-c*velocity.z*Math.abs(velocity.z));
-  force.copy(target).sub(velocity).multiplyScalar(3).clampLength(0,maxAccel).multiplyScalar(m).sub(dragForce);
+  a.copy(target).sub(velocity).multiplyScalar(1.7).clampLength(0,maxAccel).sub(state.commandAcceleration).clampLength(0,CAMPUS_DRONE.maxJerk*h);
+  state.commandAcceleration.add(a);
+  force.copy(state.commandAcceleration).multiplyScalar(m).sub(dragForce);
   force.y=clamp(force.y+weight,.3*weight,2.2*weight);
   const horizontal=Math.hypot(force.x,force.z),limit=force.y*Math.tan(CAMPUS_DRONE.maxTilt);
   if(horizontal>limit){force.x*=limit/horizontal;force.z*=limit/horizontal;}
   desiredUp.copy(force).normalize();
-  back.set(Math.sin(yaw),0,Math.cos(yaw));
+  const yawError=Math.atan2(Math.sin(yaw-state.commandYaw),Math.cos(yaw-state.commandYaw));
+  state.commandYaw+=clamp(yawError,-CAMPUS_DRONE.maxYawRate*h,CAMPUS_DRONE.maxYawRate*h);
+  back.set(Math.sin(state.commandYaw),0,Math.cos(state.commandYaw));
   right.crossVectors(desiredUp,back).normalize();
   back.crossVectors(right,desiredUp).normalize();
   desiredQ.setFromRotationMatrix(basis.makeBasis(right,desiredUp,back));
@@ -37,10 +41,12 @@ export function advanceFlightDynamics(state:FlightDynamics,velocity:Vector3,targ
   bodyUp.copy(up).applyQuaternion(state.attitude);
   const T=clamp(force.y/Math.max(.5,bodyUp.y),0,2.4*weight);
   // Rotor layout: front, right, rear, left. Alternate reaction torques about body y.
-  const f0=clamp(T/4+torque.x/(2*l)+torque.y/(4*k),0,.65*weight);
-  const f1=clamp(T/4+torque.z/(2*l)-torque.y/(4*k),0,.65*weight);
-  const f2=clamp(T/4-torque.x/(2*l)+torque.y/(4*k),0,.65*weight);
-  const f3=clamp(T/4-torque.z/(2*l)-torque.y/(4*k),0,.65*weight);
+  let f0=clamp(T/4+torque.x/(2*l)+torque.y/(4*k),0,.65*weight);
+  let f1=clamp(T/4+torque.z/(2*l)-torque.y/(4*k),0,.65*weight);
+  let f2=clamp(T/4-torque.x/(2*l)+torque.y/(4*k),0,.65*weight);
+  let f3=clamp(T/4-torque.z/(2*l)-torque.y/(4*k),0,.65*weight);
+  const response=1-Math.exp(-h/CAMPUS_DRONE.motorTau);
+  f0=state.rotorThrusts[0]+response*(f0-state.rotorThrusts[0]);f1=state.rotorThrusts[1]+response*(f1-state.rotorThrusts[1]);f2=state.rotorThrusts[2]+response*(f2-state.rotorThrusts[2]);f3=state.rotorThrusts[3]+response*(f3-state.rotorThrusts[3]);
   state.rotorThrusts=[f0,f1,f2,f3];state.thrust=f0+f1+f2+f3;
   torque.set(l*(f0-f2),k*(f0-f1+f2-f3),l*(f1-f3));
   gyro.crossVectors(state.omega,a.copy(state.omega).multiply(J));

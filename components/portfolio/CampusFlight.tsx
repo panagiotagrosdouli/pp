@@ -219,7 +219,7 @@ export function CampusFlight({
     camera.position.set(0, 3.8, 11);
     camera.lookAt(0, 1.3, 0);
     scene.add(new THREE.HemisphereLight(0xdce9ff, 0x817761, 0.64));
-    const sun = new THREE.DirectionalLight(0xffe7c7, 2.65);
+    const sun = new THREE.DirectionalLight(0xfff4e3, 2.45);
     sun.position.set(-28, 38, 19);
     sun.castShadow = true;
     sun.shadow.mapSize.set(window.innerWidth>=900?2048:1024,window.innerWidth>=900?2048:1024);
@@ -237,7 +237,7 @@ export function CampusFlight({
     const concrete = material(0xe9e7df, 0, 0.86);
     const roof = material(0xa6a7a1, 0.05, 0.83);
     const road = material(0x646461, 0, 0.96);
-    const grass = material(0x737c48, 0, 0.98);
+    const grass = material(0x80755e, 0, 0.98);
     const concreteMaps=createSurfaceMaps("concrete",5,renderer.capabilities.getMaxAnisotropy());
     const asphaltMaps=createSurfaceMaps("asphalt",11,renderer.capabilities.getMaxAnisotropy());
     const grassMaps=createSurfaceMaps("grass",13,renderer.capabilities.getMaxAnisotropy());
@@ -858,9 +858,9 @@ export function CampusFlight({
         accessRoad.receiveShadow=true;scene.add(accessRoad);surfaces.push(accessRoad);
         element.dataset.roadGeometry="study-guide-schematic";
         element.dataset.facadeGeometry="reference-inspired-unmeasured";
-        const groundExtent=Math.max(110,bounds.getSize(new THREE.Vector2()).length()*2+40);
+        const groundExtent=Math.max(160,bounds.getSize(new THREE.Vector2()).length()*2.5+40);
         box(groundExtent,.15,groundExtent,0,-.23,0,grass);
-        const horizon=new THREE.Mesh(new THREE.PlaneGeometry(20000,20000),new THREE.MeshStandardMaterial({color:0x858d61,roughness:1}));
+        const horizon=new THREE.Mesh(new THREE.PlaneGeometry(20000,20000),new THREE.MeshStandardMaterial({color:0x827b6b,roughness:1}));
         horizon.rotation.x=-Math.PI/2;horizon.position.y=-.32;horizon.receiveShadow=true;scene.add(horizon);
         // Paved central circulation zone, inferred from the aerial image.
         const plaza=box(19,.035,16,0,.005,0,paving);surfaces.push(plaza);
@@ -878,7 +878,7 @@ export function CampusFlight({
         campusOverviewRadius=mappedBounds.getSize(new THREE.Vector3()).length()/2;
         const west=mappedBounds.min.x-8,east=mappedBounds.max.x+8;
         const north=mappedBounds.min.z-8,south=mappedBounds.max.z+8;
-        const altitude=mappedBounds.max.y+9;
+        const altitude=mappedBounds.max.y+12;
         flightLimit=Math.max(42,Math.abs(west)+10,Math.abs(east)+10,Math.abs(north)+10,Math.abs(south)+10);
         surveyRoute.splice(0,surveyRoute.length,
           new THREE.Vector3(0,.18,4),
@@ -1447,19 +1447,19 @@ export function CampusFlight({
             const next=surveyRoute[surveyIndex+1];
             // Round cruise corners, but require a settled stop at lift-off/descent gates.
             const verticalGate=!next||Math.abs(surveyRoute[surveyIndex].y-surveyRoute[surveyIndex-1].y)>1||Math.abs(next.y-surveyRoute[surveyIndex].y)>1;
-            const canBlend=!verticalGate;
+            const canBlend=false; // stable hover gates; no abrupt reversal at survey endpoints
             const landing=surveyIndex===surveyRoute.length-1&&mappedReady;
-            if((canBlend&&distance<1.6)||(!canBlend&&distance<.18&&surveyVelocity.length()<.4)){
+            if(distance<.24&&surveyVelocity.length()<.22&&flightDynamics.commandAcceleration.length()<.35){
               surveyIndex++;
-              if(!canBlend)surveyVelocity.set(0,0,0);
+              // Preserve velocity and attitude continuity between legs.
             }else{
               surveyDelta.normalize();
               // Reach the waypoint acceptance sphere before changing the target.
               // Acceleration limiting provides the continuous turn into the next leg.
-              surveyDelta.multiplyScalar(Math.min(landing?.65:Infinity,surveyTargetSpeed(distance,canBlend,Math.abs(surveyDelta.y))));
+              surveyDelta.multiplyScalar(Math.min(landing?.45:3.5,Math.abs(surveyDelta.y)>.65?1.8:3.5, distance*1.1, surveyTargetSpeed(distance,canBlend,Math.abs(surveyDelta.y))));
               surveyPreviousVelocity.copy(surveyVelocity);
-              if(Math.hypot(surveyDelta.x,surveyDelta.z)>.1)targetYaw=Math.atan2(-surveyDelta.x,-surveyDelta.z);
-              const delta=advanceFlightDynamics(flightDynamics,surveyVelocity,surveyDelta,dt,targetYaw,verticalGate?2.5:5);
+              if(distance>1.5&&Math.hypot(surveyDelta.x,surveyDelta.z)>.55)targetYaw=Math.atan2(-surveyDelta.x,-surveyDelta.z);
+              const delta=advanceFlightDynamics(flightDynamics,surveyVelocity,surveyDelta,dt,targetYaw,verticalGate?1.5:2.2);
               surveyAcceleration.copy(surveyVelocity).sub(surveyPreviousVelocity).multiplyScalar(1/Math.max(dt,.001));
               pilotCandidate.copy(drone.position).add(delta);
               pilotBounds.copy(sweptFlightBounds(droneLocalBounds??flightLocalBounds,drone.position,pilotCandidate,drone.quaternion,flightDynamics.attitude));
@@ -1479,12 +1479,12 @@ export function CampusFlight({
           const forward=Number(keys.has("w")||keys.has("arrowup"))-Number(keys.has("s")||keys.has("arrowdown"));
           const side=Number(keys.has("d"))-Number(keys.has("a"));
           const vertical=Number(keys.has("e"))-Number(keys.has("q"));
-          pilotYaw+=(Number(keys.has("arrowleft"))-Number(keys.has("arrowright")))*dt*1.6;
+          pilotYaw+=(Number(keys.has("arrowleft"))-Number(keys.has("arrowright")))*dt*.65;
           targetYaw=pilotYaw;
           pilotTarget.set(side,vertical,-forward).applyAxisAngle(new THREE.Vector3(0,1,0),pilotYaw);
           if(pilotTarget.length()>1)pilotTarget.normalize();
-          pilotTarget.multiplyScalar(keys.has(" ")?0:5);
-          const delta=advanceFlightDynamics(flightDynamics,pilotVelocity,pilotTarget,dt,targetYaw,5);
+          pilotTarget.multiplyScalar(keys.has(" ")?0:3.5);pilotTarget.y=THREE.MathUtils.clamp(pilotTarget.y,-1.2,1.8);
+          const delta=advanceFlightDynamics(flightDynamics,pilotVelocity,pilotTarget,dt,targetYaw,2.2);
           pilotCandidate.copy(drone.position).add(delta);
           pilotCandidate.x=THREE.MathUtils.clamp(pilotCandidate.x,-flightLimit,flightLimit);
           pilotCandidate.y=THREE.MathUtils.clamp(pilotCandidate.y,Math.min(1.8,drone.position.y),28);
