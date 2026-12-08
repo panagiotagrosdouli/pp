@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {retrievePortfolioTopic} from "@/lib/portfolioGuide";
 import * as THREE from "three";
+import {loadICub,type ICubRig} from "@/lib/icubModel";
+import {companionPose,stepCompanion,type CompanionAction} from "@/lib/companionMotion";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
@@ -119,6 +121,9 @@ export function PortfolioRobot() {
   const host = useRef<HTMLDivElement>(null);
   const [unavailable, setUnavailable] = useState(false);
   const waveRequest = useRef(0);
+  const actionRequest=useRef<CompanionAction>("wave");
+  const requestAction=(action:CompanionAction)=>{actionRequest.current=action;waveRequest.current+=1;};
+  const [modelReady,setModelReady]=useState(false);
   const speaking = useRef(false);
   const speechBeat = useRef(0);
   const speechSession = useRef(0);
@@ -144,7 +149,7 @@ export function PortfolioRobot() {
     setVoice(false);
   }
   function openGuide() {
-    waveRequest.current += 1;
+    requestAction("wave");
     guideOpen.current = true;
     setGuide(true);
   }
@@ -243,6 +248,18 @@ export function PortfolioRobot() {
 
     const robot = makeCompanion();
     scene.add(robot.root);
+    let actual:ICubRig|undefined,disposed=false;
+    const jointAngles=new Map<string,number>();
+    const modelStage=new THREE.Group();scene.add(modelStage);
+    const base=process.env.GITHUB_ACTIONS==="true"?"/pp":"";
+    void loadICub(base).then(rig=>{
+      if(disposed){const temporary=new THREE.Scene();temporary.add(rig.root);disposeScene(temporary);return;}
+      rig.root.rotation.y=Math.PI/2;rig.root.updateMatrixWorld(true);
+      const bounds=new THREE.Box3().setFromObject(rig.root),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+      if(!Number.isFinite(size.y)||size.y<.01)throw Error("Invalid iCub geometry");
+      const scale=1.99/size.y;rig.root.scale.setScalar(scale);rig.root.position.set(-center.x*scale,.012-bounds.min.y*scale,-center.z*scale);
+      modelStage.add(rig.root);actual=rig;robot.root.visible=false;setModelReady(true);element.dataset.robotModel="icub-genova03-urdf";
+    }).catch(()=>{if(!disposed)element.dataset.robotModel="procedural-fallback";});
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), new THREE.ShadowMaterial({ opacity: 0.24 }));
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.012;
@@ -290,6 +307,8 @@ export function PortfolioRobot() {
     let elapsed = 0;
     let seenWave = waveRequest.current;
     let waveStart = -10;
+    let action:CompanionAction="wave";
+    let lastAuto=-20;
     let talking = 0;
     let curiosity = 0;
     let attentionX = 0;
@@ -311,7 +330,8 @@ export function PortfolioRobot() {
       elapsed += dt;
       const time = elapsed;
       if (!blinkAt) blinkAt = time + 2.4;
-      if (seenWave !== waveRequest.current) { seenWave = waveRequest.current; waveStart = time; }
+      if (seenWave !== waveRequest.current) { seenWave = waveRequest.current; waveStart = time;action=actionRequest.current; }
+      if(!reducedMotion.matches&&proximity>.45&&time-lastAuto>15&&time-waveStart>4&&!speaking.current){action="wave";waveStart=time;lastAuto=time;}
       const waveTime = time - waveStart;
       const motion = reducedMotion.matches ? 0 : 1;
       const wave = waveTime >= 0 && waveTime < 2.4 ? THREE.MathUtils.smootherstep(waveTime,0,.46)*(1-THREE.MathUtils.smootherstep(waveTime,1.85,2.4))*motion : 0;
@@ -364,6 +384,7 @@ export function PortfolioRobot() {
       element.dataset.eyeGaze = gaze;
       if (element.parentElement) element.parentElement.dataset.eyeGaze = gaze;
       if (time > blinkAt + 0.17) blinkAt = time + 2.8 + Math.random()*2.2;
+      if(actual){const pose=companionPose(action,reducedMotion.matches?-1:time-waveStart,reducedMotion.matches?0:attentionX,speaking.current&&!reducedMotion.matches);stepCompanion(actual,jointAngles,pose,dt);element.dataset.robotAction=time-waveStart<3.6?action:"tracking";element.dataset.jointCount=String(actual.joints.size);}
       renderer.render(scene, camera);
       schedule();
     };
@@ -400,6 +421,7 @@ export function PortfolioRobot() {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("blur", onPointerLeave);
       element.removeEventListener("pointerdown", onTouch);
+      disposed=true;
       disposeScene(scene);
       environment.dispose();
       renderer.dispose();
@@ -446,6 +468,8 @@ export function PortfolioRobot() {
         </form>
         {answer!==undefined&&<div className="pg-guide-answer" aria-live="polite">{answer?<><strong>{answer.title}</strong><p>{answer.body}</p><Link className="clean-link" href={answer.href}>Read source ↗</Link></>:<p>I could not match that question. Try thesis, SLAM, education or experience.</p>}</div>}
         <small>Local portfolio knowledge guide · not generative AI</small>
+        <small>{modelReady?"iCub Genova03 · articulated URDF simulation · ":"Illustrative fallback model · "}{modelReady&&<a href="https://github.com/robotology/icub-models" target="_blank" rel="noreferrer">Model source (CC BY-SA 4.0)</a>}</small>
+        <div className="pg-guide-actions" aria-label="Robot gestures">{(["wave","nod","present","scan"] as const).map(action=><button type="button" key={action} onClick={()=>requestAction(action)} disabled={!modelReady}>{({wave:"Wave",nod:"Nod",present:"Present",scan:"Look around"})[action]}</button>)}</div>
         <div className="pg-guide-actions">
           <button type="button" onClick={() => { stopVoice(); setMessage(n => (n + 1) % messages.length); waveRequest.current += 1; }}>Next ↗</button>
           <button type="button" onClick={listen}>{voice ? "Stop voice" : "Listen"}</button>
