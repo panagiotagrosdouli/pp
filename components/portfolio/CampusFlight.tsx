@@ -1336,7 +1336,8 @@ export function CampusFlight({
         scene.add(new THREE.LineSegments(jointsGeo,new THREE.LineBasicMaterial({color:0x8c8a83,transparent:true,opacity:.32})));
         element.dataset.courtyardGeometry="photo-informed-unmeasured";
         camera.far=Math.max(180,groundExtent*2);camera.updateProjectionMatrix();
-        scene.fog=new THREE.Fog(0xc5cbd0,Math.max(75,groundExtent*.65),Math.max(170,groundExtent*1.6));
+        // Keep nearby buildings clear instead of veiling them in grey at the inspection distance.
+        scene.fog=new THREE.Fog(0xc5cbd0,Math.max(150,groundExtent*1.25),Math.max(400,groundExtent*3));
 
         // Batch static architectural meshes by material; preserve the exact
         // source triangle positions and the independent collision geometry.
@@ -2200,7 +2201,10 @@ export function CampusFlight({
         else if(mode==="free")pilotOrbit=freeOrbit.current.yaw;
         else pilotOrbit=Math.PI/2-pilotYaw;
         if((mode==="campus"||mode==="oblique")&&mappedReady){
-          const distance=campusFrameDistance(campusOverviewRadius,camera.fov,camera.aspect)*(mode==="oblique"?1.12:1);
+          // PR22 audit: the oblique campus occupied only 36.2% of screen width.
+          // On wide screens use a closer view; retain conservative portrait framing.
+          const inspectionFactor=THREE.MathUtils.lerp(.95,.72,THREE.MathUtils.smoothstep(camera.aspect,.8,1.45));
+          const distance=campusFrameDistance(campusOverviewRadius,camera.fov,camera.aspect)*(mode==="oblique"?inspectionFactor:1);
           const requiredFar=distance+campusOverviewRadius*3;
           if(camera.far<requiredFar){camera.far=requiredFar;camera.updateProjectionMatrix();}
           if(mode==="oblique"){
@@ -2448,7 +2452,14 @@ export function CampusFlight({
         </figure>
         <p><a href="https://www.ee.duth.gr/en/the-department/facilities/" target="_blank" rel="noreferrer">Official ECE facilities and building layouts</a></p>
       </dialog>}
-      {intro && flightReady && <aside className="pg-flight-console" aria-label="Drone flight controls">
+      {intro && flightReady && pilot && flightCamera==="oblique" && <aside className="pg-flight-console pg-flight-inspection" aria-label="Campus inspection controls">
+        <small>ECE · aerial inspection · simulated geometry</small>
+        <button type="button" onClick={()=>{flightKeys.current.clear();referenceDialog.current?.showModal();}}>Environment references</button>
+        <button type="button" onClick={viewCampus}>ECE buildings A &amp; B · overhead view</button>
+        <button type="button" onClick={()=>chooseFlightCamera("follow")}>Return to drone controls</button>
+        <button type="button" onClick={()=>{flightKeys.current.clear();pilotRef.current=false;setPilot(false);selectSensorView("auto");}}>Resume autonomous survey</button>
+      </aside>}
+      {intro && flightReady && !(pilot&&flightCamera==="oblique") && <aside className="pg-flight-console" aria-label="Drone flight controls">
         <button type="button" onClick={()=>{flightKeys.current.clear();referenceDialog.current?.showModal();}}>Environment references</button>
         <div className="pg-flight-sensor" role="group" aria-label="Sensor display">
           <span>DISPLAY</span>
