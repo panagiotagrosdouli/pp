@@ -144,6 +144,7 @@ export function CampusFlight({
   const storyText = useRef<HTMLParagraphElement>(null);
   const referenceDialog=useRef<HTMLDialogElement>(null);
   const [pilot,setPilot]=useState(false);
+  const [showFlightStory,setShowFlightStory]=useState(false);
   const pilotRef=useRef(false);
   const [flightCamera,setFlightCamera]=useState("follow");
   const cameraRef=useRef("follow");
@@ -155,7 +156,7 @@ export function CampusFlight({
   const sensorViewRef=useRef<SensorView>("auto");
   const selectSensorView=(view:SensorView)=>{sensorViewRef.current=view;setSensorView(view);};
   const chooseFlightCamera=(mode:string)=>{cameraRef.current=mode;setFlightCamera(mode);};
-  const takeControl=()=>{pilotRef.current=true;setPilot(true);flightKeys.current.clear();};
+  const takeControl=()=>{pilotRef.current=true;setPilot(true);setShowFlightStory(false);flightKeys.current.clear();if(sensorViewRef.current==="auto")selectSensorView("camera");};
   const viewCampus=()=>{takeControl();chooseFlightCamera("campus");};
   const freeOrbit=useRef({yaw:0,pitch:0.45});
   const orbitDrag=useRef<{x:number;y:number}|null>(null);
@@ -1485,6 +1486,8 @@ export function CampusFlight({
     const keyDown=(event:KeyboardEvent)=>{
       if(referenceDialog.current?.open||!introMode.current||!pilotRef.current||event.altKey||event.ctrlKey||event.metaKey)return;
       if(event.target instanceof HTMLElement&&event.target.closest("input,textarea,select,[contenteditable=true]"))return;
+      // Space activates a focused button rather than stealing keyboard access.
+      if(event.key===" "&&event.target instanceof HTMLElement&&event.target.closest("button,a"))return;
       const key=event.key.toLowerCase();
       if(["w","a","s","d","q","e","arrowup","arrowdown","arrowleft","arrowright"," "].includes(key)){event.preventDefault();flightKeys.current.add(key);}
     };
@@ -2090,12 +2093,13 @@ export function CampusFlight({
       aria-hidden={intro ? "false" : "true"}
     >
       <div className="pg-campus-render" ref={host} />
-      <div className="pg-campus-caption">
+      <div className="pg-campus-caption" hidden={pilot&&!showFlightStory}>
         <span ref={storyMarker}>01 / THE BEGINNING</span>
         <strong ref={storyTitle}>Hello. I&apos;m Panagiota.</strong>
         <p ref={storyText} aria-live="polite">{"And this… is my world. Instead of asking you to read about me, I'd like to take you on a little journey. This is Democritus University of Thrace, in Xanthi, Greece, where I studied Electrical and Computer Engineering from 2020 to 2026."}</p>
         <small>ECE buildings A &amp; B · mapped footprint, estimated elevations · simulated 6-DOF flight and LiDAR</small>
       </div>
+      {intro && pilot && !showFlightStory && <div className="pg-flight-location"><strong>DUTH · ECE campus</strong><small>Illustrative reconstruction · simulated flight</small></div>}
       {intro && <dialog ref={referenceDialog} aria-labelledby="campus-reference-title" onClose={()=>flightKeys.current.clear()} style={{width:"min(92vw, 900px)",maxHeight:"86dvh",overflow:"auto",background:"#f5f4ef",color:"#222",border:"1px solid #aaa",borderRadius:8,padding:20}}>
         <button type="button" onClick={()=>referenceDialog.current?.close()} style={{float:"right"}}>Return to simulation</button>
         <h2 id="campus-reference-title">Electrical and Computer Engineering · Xanthi</h2>
@@ -2127,7 +2131,8 @@ export function CampusFlight({
         </div>
         <button type="button" aria-pressed={pilot&&flightCamera==="campus"} onClick={viewCampus}>ECE buildings A &amp; B · overhead view</button>
         {!pilot ? <button type="button" onClick={takeControl}>Explore campus · Fly the drone</button> : <>
-          <strong>MANUAL FLIGHT</strong><span aria-live="off">{flightHud}</span>
+          <strong>MANUAL FLIGHT</strong><span className="pg-flight-readout" aria-live="off">{flightHud}</span>
+          <button type="button" aria-pressed={showFlightStory} onClick={()=>setShowFlightStory(value=>!value)}>{showFlightStory?"Hide story":"Show story"}</button>
           <button type="button" onClick={()=>{flightKeys.current.clear();pilotRef.current=false;setPilot(false);}}>Resume autonomous survey</button>
           <div className="pg-flight-views">{["follow","third","orbit","top","onboard","front","rear","left","right","free"].map(mode=><button type="button" key={mode} aria-pressed={flightCamera===mode} onClick={()=>chooseFlightCamera(mode)}>{mode[0].toUpperCase()+mode.slice(1)}</button>)}</div>
           {flightCamera==="free" && <button type="button" aria-label="Rotate drone camera with arrow keys or drag" onKeyDown={event=>{const delta:Record<string,[number,number]>={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,.12],ArrowDown:[0,-.12]};if(!delta[event.key])return;event.preventDefault();event.stopPropagation();freeOrbit.current.yaw+=delta[event.key][0];freeOrbit.current.pitch=THREE.MathUtils.clamp(freeOrbit.current.pitch+delta[event.key][1],.1,1.4);}} onPointerDown={event=>{event.currentTarget.setPointerCapture(event.pointerId);orbitDrag.current={x:event.clientX,y:event.clientY};}} onPointerMove={event=>{if(!orbitDrag.current)return;freeOrbit.current.yaw+=(event.clientX-orbitDrag.current.x)*.012;freeOrbit.current.pitch=THREE.MathUtils.clamp(freeOrbit.current.pitch+(event.clientY-orbitDrag.current.y)*.008,.1,1.4);orbitDrag.current={x:event.clientX,y:event.clientY};}} onPointerUp={()=>{orbitDrag.current=null;}} onPointerCancel={()=>{orbitDrag.current=null;}} onLostPointerCapture={()=>{orbitDrag.current=null;}}>Rotate camera ↔</button>}
