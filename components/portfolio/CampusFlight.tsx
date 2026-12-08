@@ -179,9 +179,9 @@ export function CampusFlight({
     }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 700 ? 1 : 1.35));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setClearColor(0xb9cbd4);
+    renderer.setClearColor(0xc5cbd0);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = .91;
+    renderer.toneMappingExposure = 1.0;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -193,7 +193,7 @@ export function CampusFlight({
     // Atmospheric daylight backdrop; decorative, not a reconstruction of Xanthi terrain.
     const sky = new THREE.Mesh(new THREE.SphereGeometry(1,32,16),new THREE.ShaderMaterial({
       side:THREE.BackSide,depthWrite:false,depthTest:false,
-      uniforms:{horizon:{value:new THREE.Color(0xd5dfe2)},zenith:{value:new THREE.Color(0x7199c1)}},
+      uniforms:{horizon:{value:new THREE.Color(0xe1e0d9)},zenith:{value:new THREE.Color(0x829eaf)}},
       vertexShader:`varying vec3 direction; void main(){direction=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader:`varying vec3 direction; uniform vec3 horizon; uniform vec3 zenith; void main(){float h=max(0.,normalize(direction).y);gl_FragColor=vec4(mix(horizon,zenith,pow(h,.55)),1.); #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -208,23 +208,25 @@ export function CampusFlight({
         environmentTexture = texture;
         texture.mapping = THREE.EquirectangularReflectionMapping;
         scene.environment = texture;
-        scene.environmentIntensity = 0.75;
+        // The supplied HDR is a workshop rather than an outdoor light probe.
+        // Use it as restrained reflection fill, not the primary daylight source.
+        scene.environmentIntensity = 0.26;
         element.dataset.environmentReady = "true";
         refreshStatic();
       },
       undefined,
       () => { element.dataset.environmentReady = "false"; },
     );
-    scene.fog = new THREE.Fog(0xb9cbd4, 75, 170);
+    scene.fog = new THREE.Fog(0xc5cbd0, 75, 170);
     const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 180);
     camera.position.set(0, 3.8, 11);
     camera.lookAt(0, 1.3, 0);
-    scene.add(new THREE.HemisphereLight(0xdce9ff, 0x817761, 0.64));
-    const sun = new THREE.DirectionalLight(0xfff4e3, 2.45);
-    sun.position.set(-28, 38, 19);
+    scene.add(new THREE.HemisphereLight(0xe6edf2, 0x9b9383, 0.95));
+    const sun = new THREE.DirectionalLight(0xfff8ec, 1.85);
+    sun.position.set(-36, 43, 26);
     sun.castShadow = true;
     sun.shadow.mapSize.set(window.innerWidth>=900?2048:1024,window.innerWidth>=900?2048:1024);
-    sun.shadow.normalBias=.035;
+    sun.shadow.normalBias=.025;
     sun.shadow.camera.left = -55;
     sun.shadow.camera.right = 55;
     sun.shadow.camera.top = 55;
@@ -235,15 +237,15 @@ export function CampusFlight({
 
     const material = (color: number, metalness = 0, roughness = 0.7) =>
       new THREE.MeshStandardMaterial({ color, metalness, roughness });
-    const concrete = material(0xf1f0e9, 0, 0.91);
-    const roof = material(0xadb0aa, 0.02, 0.92);
+    const concrete = material(0xdedbd2, 0, 0.96);
+    const roof = material(0xa6a59d, 0, 0.96);
     const road = material(0x646461, 0, 0.96);
-    const grass = material(0x80755e, 0, 0.98);
+    const grass = material(0x85826a, 0, 0.99);
     const concreteMaps=createSurfaceMaps("concrete",5,renderer.capabilities.getMaxAnisotropy());
     const asphaltMaps=createSurfaceMaps("asphalt",11,renderer.capabilities.getMaxAnisotropy());
     const grassMaps=createSurfaceMaps("grass",13,renderer.capabilities.getMaxAnisotropy());
     applySurfaceMaps(road,asphaltMaps,3,.012);
-    applySurfaceMaps(grass,grassMaps,5,.008);
+    applySurfaceMaps(grass,grassMaps,32,.012);
     applySurfaceMaps(roof,concreteMaps,5,.018);
     const box = (
       width: number,
@@ -648,7 +650,7 @@ export function CampusFlight({
           return out;
         };
         const buildingGroup=new THREE.Group();buildingGroup.name="Mapped ECE wings and elevated connector";scene.add(buildingGroup);distantCampusGroups.push(buildingGroup);
-        const bridgeMat=material(0xe4e6e1,.05,.79);
+        const bridgeMat=material(0xd9d8d0,0,.91);
         let routeFootprintOverlap=false;
         const groundPolygons:GroundPolygon[]=[];
         const addPrism=(poly:THREE.Vector2[],bottom:number,top:number,name:string)=>{
@@ -656,6 +658,11 @@ export function CampusFlight({
           if(bottom<.5){const ground=poly.map(p=>{const q=sceneToMap(p.x,-p.y);return [q.x,q.y] as const;});groundPolygons.push(ground);if(routeIntersectsFootprint(ground))routeFootprintOverlap=true;}
           const g=new THREE.ExtrudeGeometry(new THREE.Shape(poly),{depth:top-bottom,bevelEnabled:false});
           g.rotateX(-Math.PI/2);g.translate(0,bottom,0);
+          // ExtrudeGeometry UVs are expressed in local metres rather than 0–1.
+          // Normalize to an approximately 3 m repeat for the existing material maps.
+          const uv=g.getAttribute("uv");
+          for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)/15,uv.getY(k)/15);
+          uv.needsUpdate=true;
           const part=new THREE.Mesh(g,[roof,bottom>0?bridgeMat:concrete]);
           part.name=name;part.castShadow=true;part.receiveShadow=true;buildingGroup.add(part);part.updateWorldMatrix(true,false);surfaces.push(part);
           for(const [a,b,c] of THREE.ShapeUtils.triangulateShape(poly.slice(),[])){
@@ -773,12 +780,12 @@ export function CampusFlight({
         const facadeGroup=new THREE.Group();
         facadeGroup.name="ECE reference-inspired architectural elevations";
         scene.add(facadeGroup);distantCampusGroups.push(facadeGroup);
-        const glazing=new THREE.MeshPhysicalMaterial({color:0x65727a,metalness:.08,roughness:.32,clearcoat:.25,clearcoatRoughness:.3,envMapIntensity:.65});
+        const glazing=new THREE.MeshPhysicalMaterial({color:0x666f70,metalness:.10,roughness:.38,clearcoat:.13,clearcoatRoughness:.42,envMapIntensity:.45});
         const recessMat=material(0x353c3e,.05,.79);
         const frameMat=material(0x55595a,.45,.48);
-        const slabMat=material(0xf0eee5,0,.82);
+        const slabMat=material(0xddd9ce,0,.92);
         const plinthMat=material(0xaaa79e,0,.91);
-        const columnMat=material(0xb45437,.08,.68);
+        const columnMat=material(0x9e5945,.02,.85);
         const panels: {width:number;height:number;depth:number;x:number;y:number;z:number;angle:number;mat:THREE.Material}[]=[];
         const addPanel=(width:number,height:number,depth:number,x:number,y:number,z:number,angle:number,mat:THREE.Material)=>panels.push({width,height,depth,x,y,z,angle,mat});
         // ShapeUtils determines winding so the facade normal is always outward.
@@ -831,11 +838,17 @@ export function CampusFlight({
           const batch=panels.filter(p=>p.mat===mat);
           if(!batch.length)continue;
           const instanced=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,batch.length);
+          const tint=new THREE.Color();
           batch.forEach((p,i)=>{
+            // Fixed, subtle variation between panes and facade elements; no flicker.
+            const variation=(Math.sin(p.x*19.73+p.z*31.17+p.y*7.31)*43758.5453);
+            const shade=variation-Math.floor(variation);
+            const factor=mat===glazing?.78+shade*.22:.94+shade*.06;
+            tint.setRGB(factor,factor,factor);instanced.setColorAt(i,tint);
             transform.position.set(p.x,p.y,p.z);transform.rotation.set(0,p.angle,0);
             transform.scale.set(p.width,p.height,p.depth);transform.updateMatrix();instanced.setMatrixAt(i,transform.matrix);
           });
-          instanced.instanceMatrix.needsUpdate=true;instanced.computeBoundingSphere();
+          instanced.instanceMatrix.needsUpdate=true;if(instanced.instanceColor)instanced.instanceColor.needsUpdate=true;instanced.computeBoundingSphere();
           instanced.castShadow=false;instanced.receiveShadow=true;facadeGroup.add(instanced);
           // The opaque mapped wall prisms represent the facade in the synthetic sensor.
           // Decorative mullions and window instances are excluded from expensive per-beam intersections.
@@ -929,10 +942,11 @@ export function CampusFlight({
           [[-8.2,2.1],[-4.6,2.1],[-2.2,6.8],[-8.2,6.8]],
           [[2.6,3.8],[5.4,1.8],[8.1,2.5],[8.1,6.8],[4.2,6.8]]
         ];
-        const courtyardBed=material(0x807e53,0,.99);applySurfaceMaps(courtyardBed,grassMaps,2,.009);
+        const courtyardBed=material(0x7d8060,0,.99);applySurfaceMaps(courtyardBed,grassMaps,2,.013);
         for(const polygon of beds){
           const shape=new THREE.Shape(polygon.map(([x,z])=>new THREE.Vector2(x,-z)));
           const geo=new THREE.ShapeGeometry(shape);geo.rotateX(-Math.PI/2);
+          const uv=geo.getAttribute("uv");for(let k=0;k<uv.count;k++)uv.setXY(k,uv.getX(k)/5,uv.getY(k)/5);uv.needsUpdate=true;
           const mesh=new THREE.Mesh(geo,courtyardBed);mesh.position.y=.026;mesh.receiveShadow=true;scene.add(mesh);surfaces.push(mesh);
         }
         // Thin paving joints, visually interrupted by planting beds.
@@ -943,6 +957,25 @@ export function CampusFlight({
             if((b>z)!==(d>z)&&x<(c-a)*(z-b)/(d-b)+a)inside=!inside;
           }return inside;
         });
+        // Low ground cover is illustrative decoration only; keep it out of the
+        // collision and LiDAR surface lists so the experiment remains unchanged.
+        const coverGeometry=new THREE.BufferGeometry();
+        coverGeometry.setAttribute("position",new THREE.Float32BufferAttribute([-.045,0,0,.045,0,0,.012,.22,0,0,0,-.045,0,0,.045,0,.18,.012],3));
+        coverGeometry.computeVertexNormals();
+        const coverMaterial=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,side:THREE.DoubleSide});
+        const cover=new THREE.InstancedMesh(coverGeometry,coverMaterial,480);
+        const blade=new THREE.Object3D(),bladeColor=new THREE.Color();
+        let coverCount=0,seed=1337;
+        const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+        for(let attempt=0;attempt<3500&&coverCount<480;attempt++){
+          const x=-8.5+17*random(),z=-6.8+13.6*random();
+          if(!insideBed(x,z))continue;
+          const size=.35+random()*.85;
+          blade.position.set(x,.03,z);blade.rotation.set(0,random()*Math.PI*2,0);blade.scale.set(size,size,size);blade.updateMatrix();
+          cover.setMatrixAt(coverCount,blade.matrix);
+          bladeColor.setHSL(.16+random()*.09,.18+random()*.17,.25+random()*.16);cover.setColorAt(coverCount++,bladeColor);
+        }
+        cover.count=coverCount;cover.instanceMatrix.needsUpdate=true;if(cover.instanceColor)cover.instanceColor.needsUpdate=true;cover.computeBoundingSphere();cover.receiveShadow=true;scene.add(cover);
         const joints:number[]=[];
         for(let x=-9;x<=9;x+=1.05)for(let z=-7.8;z<7.8;z+=.35)if(!insideBed(x,z+.175))joints.push(x,.031,z,x,.031,z+.35);
         for(let z=-7.5;z<=7.5;z+=1.05)for(let x=-9.3;x<9.3;x+=.35)if(!insideBed(x+.175,z))joints.push(x,.031,z,x+.35,.031,z);
@@ -950,7 +983,7 @@ export function CampusFlight({
         scene.add(new THREE.LineSegments(jointsGeo,new THREE.LineBasicMaterial({color:0x8c8a83,transparent:true,opacity:.32})));
         element.dataset.courtyardGeometry="photo-informed-unmeasured";
         camera.far=Math.max(180,groundExtent*2);camera.updateProjectionMatrix();
-        scene.fog=new THREE.Fog(0xb9cbd4,Math.max(75,groundExtent*.65),Math.max(170,groundExtent*1.6));
+        scene.fog=new THREE.Fog(0xc5cbd0,Math.max(75,groundExtent*.65),Math.max(170,groundExtent*1.6));
 
         // Batch static architectural meshes by material; preserve the exact
         // source triangle positions and the independent collision geometry.
@@ -1361,7 +1394,7 @@ export function CampusFlight({
     rayGeometry.setAttribute("position", new THREE.BufferAttribute(rayData, 3));
     const beams = new THREE.LineSegments(
       rayGeometry,
-      new THREE.LineBasicMaterial({ color: 0x55ffec, transparent: true, opacity: 0.1 }),
+      new THREE.LineBasicMaterial({ color: 0x81b9c5, transparent: true, opacity: 0.1 }),
     );
     beams.frustumCulled = false;
     scene.add(beams);
@@ -1695,9 +1728,9 @@ export function CampusFlight({
       grass.opacity = 1;
       grass.depthWrite = true;
       const cloudMaterial = pointCloud.material as THREE.PointsMaterial;
-      cloudMaterial.opacity = 0.05 + perceptionReveal * 0.45;
+      cloudMaterial.opacity = 0.05 + perceptionReveal * 0.32;
       const beamMaterial = beams.material as THREE.LineBasicMaterial;
-      beamMaterial.opacity = 0.025 + perceptionReveal * 0.18;
+      beamMaterial.opacity = 0.02 + perceptionReveal * 0.10;
 
       if (humanoid) {
         humanoid.root.visible = !introMode.current && slamActive && introScene === 3;
@@ -1767,7 +1800,7 @@ export function CampusFlight({
           measuredPoint.copy(origin).addScaledVector(direction,measuredRange);
           rayData.set([origin.x,origin.y,origin.z,measuredPoint.x,measuredPoint.y,measuredPoint.z],index*6);
           pointPositions.set([measuredPoint.x,measuredPoint.y,measuredPoint.z],pointCursor*3);
-          pointColor.setHSL(.55-.43*THREE.MathUtils.clamp(measuredPoint.y/18,0,1),.65,.59);
+          pointColor.setHSL(.56-.36*THREE.MathUtils.clamp(measuredPoint.y/18,0,1),.43,.57);
           pointColors.set([pointColor.r,pointColor.g,pointColor.b],pointCursor*3);
           pointCursor=(pointCursor+1)%maxPoints;
           pointCount=Math.min(maxPoints,pointCount+1);
@@ -1847,7 +1880,7 @@ export function CampusFlight({
         camera.position.lerp(cameraGoal, 1 - Math.exp(-4 * dt));
         cinematicLook.set(humanoid.root.position.x,1.05,humanoid.root.position.z);
         cinematicTarget.lerp(cinematicLook,1-Math.exp(-3.2*dt));camera.lookAt(cinematicTarget);
-        sun.intensity = 2.9;
+        sun.intensity = 1.85;
       } else if (slamActive && mobileRig) {
         element.dataset.storyScene = "slam";
         element.dataset.cameraSubject = "turtlebot3";
@@ -1874,7 +1907,7 @@ export function CampusFlight({
         cinematicLook.set(robot.position.x,.5,robot.position.z);
         cinematicTarget.lerp(cinematicLook,1-Math.exp(-5*dt));camera.lookAt(cinematicTarget);
         element.dataset.slamCamera=slamCameraMode;
-        sun.intensity = 2.75;
+        sun.intensity = 1.85;
       } else {
         element.dataset.storyScene = "homepage";
         element.dataset.cameraSubject = "campus";
@@ -1882,7 +1915,7 @@ export function CampusFlight({
         cameraGoal.set(perspective, 3.8, 11);
         camera.position.lerp(cameraGoal, 0.025);
         camera.lookAt((activeChapter - 2) * 0.066, 1.3 + Math.sin(activeChapter * 0.7) * 0.05, 0);
-        sun.intensity = 2.8 + activeChapter * 0.07;
+        sun.intensity = 1.85;
       }
       sky.position.copy(camera.position);sky.scale.setScalar(Math.max(100,camera.far*.85));
       scene.updateMatrixWorld(true);
