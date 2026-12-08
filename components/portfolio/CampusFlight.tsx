@@ -1142,9 +1142,10 @@ export function CampusFlight({
         // Real surrounding OSM building outlines. Context only: no invented
         // footprint if unavailable and no changes to the experimental surfaces.
         element.dataset.neighbourBuildingCount="0";
+        element.dataset.mappedRoadCount="0";
         void fetch(basePath+"/media/duth-neighbour-buildings.json",{signal:footprintAbort.signal})
           .then(response=>{if(!response.ok)throw Error("neighbour footprints unavailable");return response.json();})
-          .then((data:{source:string;buildings:{id:number;ring:number[][];height:number;roofColor?:string}[]})=>{
+          .then((data:{source:string;buildings:{id:number;ring:number[][];height:number;roofColor?:string}[];roads?:{id:number;points:number[][];width:number;kind:string}[]})=>{
             if(disposed||data.source!=="openstreetmap"||!Array.isArray(data.buildings)||data.buildings.length>150)return;
             const context=new THREE.Group();context.name="OSM surrounding buildings (context only)";
             const wallMat=material(0xd6d5ce,0,.94),defaultRoof=material(0xb7b7ad,0,.92);
@@ -1161,6 +1162,42 @@ export function CampusFlight({
               const roofMat=b.roofColor&&/^#[0-9a-f]{6}$/i.test(b.roofColor)?material(Number.parseInt(b.roofColor.slice(1),16),0,.92):defaultRoof;
               const mesh=new THREE.Mesh(geometry,[roofMat,wallMat]);mesh.name="OSM building "+b.id;mesh.receiveShadow=true;context.add(mesh);count++;
             }
+            // Mapped road centerlines outside the local experiment. Retain the
+            // existing photo-informed access and sensor road near ECE.
+            const roadPositions:number[]=[],pathPositions:number[]=[];
+            let mappedRoadCount=0;
+            const protectedBounds=new THREE.Box2(
+              new THREE.Vector2(planBounds.min.x-22,planBounds.min.z-22),
+              new THREE.Vector2(planBounds.max.x+22,planBounds.max.z+22));
+            for(const r of Array.isArray(data.roads)?data.roads.slice(0,200):[]){
+              if(!Array.isArray(r.points)||r.points.length<2||r.points.length>500||
+                !Number.isFinite(r.width)||r.width<.8||r.width>12||
+                r.points.some(p=>!Array.isArray(p)||p.length!==2||!Number.isFinite(p[0])||!Number.isFinite(p[1])||Math.abs(p[0]-24.91409)>.005||Math.abs(p[1]-41.13966)>.005))continue;
+              const points=r.points.map(([lon,lat])=>new THREE.Vector2((lon-24.91409)*111319.49*Math.cos(41.13966*Math.PI/180)+3,-(lat-41.13966)*111319.49-10));
+              const vertices=r.kind==="footway"||r.kind==="path"?pathPositions:roadPositions;
+              const start=vertices.length;
+              for(let i=1;i<points.length;i++){
+                const a=points[i-1],b=points[i],len=a.distanceTo(b);
+                if(len<.05)continue;
+                // Subdivide long segments so the local exclusion is respected.
+                const segments=Math.ceil(len/4),normal=new THREE.Vector2(-(b.y-a.y),b.x-a.x).multiplyScalar(r.width/(2*len));
+                for(let k=0;k<segments;k++){
+                  const p=a.clone().lerp(b,k/segments),q=a.clone().lerp(b,(k+1)/segments);
+                  const bb=new THREE.Box2().setFromPoints([p,q]).expandByScalar(r.width/2);
+                  if(bb.intersectsBox(protectedBounds))continue;
+                  const l=p.clone().add(normal),m=p.clone().sub(normal),n=q.clone().add(normal),o=q.clone().sub(normal);
+                  vertices.push(l.x,-.12,l.y,m.x,-.12,m.y,n.x,-.12,n.y,m.x,-.12,m.y,o.x,-.12,o.y,n.x,-.12,n.y);
+                }
+              }
+              if(vertices.length>start)mappedRoadCount++;
+            }
+            for(const [positions,color] of [[roadPositions,0x777873],[pathPositions,0xa9a498]] as const){
+              if(!positions.length)continue;
+              const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));geo.computeVertexNormals();
+              const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:.97,side:THREE.DoubleSide}));
+              mesh.name="Mapped OSM road context";mesh.receiveShadow=true;scene.add(mesh);
+            }
+            element.dataset.mappedRoadCount=String(mappedRoadCount);
             if(count){scene.add(context);element.dataset.neighbourBuildingCount=String(count);refreshStatic();}
             else{wallMat.dispose();defaultRoof.dispose();}
           }).catch(()=>{if(!disposed)element.dataset.neighbourBuildingCount="0";});
