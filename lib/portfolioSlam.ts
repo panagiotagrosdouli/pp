@@ -81,6 +81,39 @@ const defaultWorld=createGroundWorld();
 export function canMove(p:Pose,world:GroundWorld=defaultWorld){return p.x>40&&p.x<860&&p.y>40&&p.y<460&&!lawns.some(poly=>insidePolygon(p.x,p.y,poly))&&!world.polygons.some(poly=>insidePolygon(p.x,p.y,poly))&&world.segments.every(([x,y,X,Y])=>{const dx=X-x,dy=Y-y,t=Math.max(0,Math.min(1,((p.x-x)*dx+(p.y-y)*dy)/(dx*dx+dy*dy)));return Math.hypot(p.x-x-t*dx,p.y-y-t*dy)>19;});}
 export const route=[{x:100,y:380},{x:155,y:220},{x:210,y:95},{x:450,y:95},{x:750,y:95},{x:758,y:260},{x:750,y:400},{x:450,y:400},{x:100,y:380}];
 
+// Route planning uses the mapped architectural prior; the SLAM estimator still
+// receives only range scans and odometry. Collision clearance includes a margin.
+export function planCourtyardRoute(world:GroundWorld,start:{x:number;y:number}){
+ const clear=(a:{x:number;y:number},b:{x:number;y:number})=>{
+  const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/5));
+  for(let i=0;i<=n;i++)if(!canMove({x:a.x+(b.x-a.x)*i/n,y:a.y+(b.y-a.y)*i/n,a:0},world))return false;
+  return true;
+ };
+ const nodes=[start,...Array.from({length:19},(_,j)=>Array.from({length:39},(_,i)=>({x:70+i*20,y:70+j*20}))).flat().filter(p=>canMove({...p,a:0},world))];
+ const find=(a:{x:number;y:number},b:{x:number;y:number})=>{
+  if(clear(a,b))return [b];
+  const all=[a,b,...nodes],g=new Map<number,number>([[0,0]]),parent=new Map<number,number>(),open=[0],closed=new Set<number>();
+  const h=(i:number)=>Math.hypot(all[i].x-b.x,all[i].y-b.y);
+  while(open.length){
+   open.sort((i,j)=>g.get(i)!+h(i)-g.get(j)!-h(j));const i=open.shift()!;
+   if(closed.has(i))continue;if(i===1){const path=[];let k=1;while(k!==0){path.unshift(all[k]);k=parent.get(k)!;}return path;}
+   closed.add(i);
+   for(let j=1;j<all.length;j++){if(closed.has(j))continue;const d=Math.hypot(all[i].x-all[j].x,all[i].y-all[j].y);if(j!==1&&d>29)continue;const next=g.get(i)!+d;if(next<(g.get(j)??Infinity)&&clear(all[i],all[j])){g.set(j,next);parent.set(j,i);open.push(j);}}
+  }
+  return [];
+ };
+ const result=[start];
+ for(const target of [...route.slice(1),start]){
+  if(!canMove({...target,a:0},world))continue;
+  const leg=find(result[result.length-1],target);
+  if(!leg.length)continue;
+  // Remove redundant grid turns wherever the full segment is traversable.
+  let i=0;while(i<leg.length){let j=leg.length-1;while(j>i&&!clear(result[result.length-1],leg[j]))j--;result.push(leg[j]);i=j+1;}
+ }
+ // Never report an open route as a completed survey loop.
+ const last=result[result.length-1];return result.length>2&&Math.hypot(last.x-start.x,last.y-start.y)<1e-6?result:[start];
+}
+
 // Synthetic camera: project a textured planar scene into a forward pinhole view.
 // Pixel-domain Sobel gradient magnitude; independent of the occupancy estimator.
 export function cameraFrame(p:Pose,width=160,height=80,segments:readonly Segment[]=walls){
@@ -205,7 +238,8 @@ export function createCourtyardSimulation(seed=2026,rangeSigma=1.2,polygons:read
   const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   const map=new Float32Array(NX*NY),beams=initial?noisyScan(truth,random,rangeSigma,world.segments):[];
   integrate(map,truth,beams); // known initial pose, not subsequent ground truth
-  return {world,available:Boolean(initial),truth,estimate:{...truth},odometry:{...truth},biasedOdometry:{...truth},rawOdometry:{...truth},truthTrail:[{...truth}] as Pose[],rawTrail:[{...truth}] as Pose[],rawSquaredError:0,
+  const plannedRoute=polygons.length?planCourtyardRoute(world,truth):route;
+  return {world,plannedRoute,available:Boolean(initial),truth,estimate:{...truth},odometry:{...truth},biasedOdometry:{...truth},rawOdometry:{...truth},truthTrail:[{...truth}] as Pose[],rawTrail:[{...truth}] as Pose[],rawSquaredError:0,
     scanPose:{...truth},map,beams,random,rangeSigma,keyframes:[{pose:{...truth},beams,scan:0}] as Keyframe[],loopClosures:0,lastLoopScan:-60,rpeSquared:0,rpeAngleSquared:0,rpeSamples:0,trail:[{...truth}] as Pose[],
     waypoint:1,scans:0,steps:0,time:0,squaredError:0,baselineSquaredError:0,headingSquaredError:0,linearVelocity:0,
     angularVelocity:0,leftWheel:0,rightWheel:0,blockedSteps:0,limited:false,
@@ -217,8 +251,8 @@ export function advanceCourtyardSimulation(sim:CourtyardSimulation,command?:Driv
   const dt=SLAM_DT;
   let speed=0,turn=0;
   if(command){speed=command.speed;turn=command.turn;}
-  else if(sim.waypoint<route.length){
-    const goal=route[sim.waypoint],p=sim.odometry;
+  else if(sim.waypoint<sim.plannedRoute.length){
+    const goal=sim.plannedRoute[sim.waypoint],p=sim.odometry;
     const distance=Math.hypot(goal.x-p.x,goal.y-p.y);
     if(distance<12)sim.waypoint++;
     else{
@@ -229,7 +263,7 @@ export function advanceCourtyardSimulation(sim:CourtyardSimulation,command?:Driv
   }
   const requested=speed;
   speed=safeVelocity(sim.beams,speed);
-  if(!command && sim.waypoint<route.length){
+  if(!command && sim.waypoint<sim.plannedRoute.length){
     sim.stalledTicks=requested>20&&Math.abs(speed)<5?sim.stalledTicks+1:0;
     if(sim.stalledTicks>=90&&sim.recoveryTicks===0){
       sim.recoveryTicks=60;sim.recoveryAttempts++;sim.stalledTicks=0;
@@ -294,7 +328,7 @@ export function advanceCourtyardSimulation(sim:CourtyardSimulation,command?:Driv
   return true;
 }
 export function courtyardRouteComplete(sim:CourtyardSimulation){
-  return sim.recoveryTicks===0&&sim.waypoint>=route.length&&Math.abs(sim.linearVelocity)<2&&Math.abs(sim.angularVelocity)<.05&&sim.scans>=12;
+  return sim.recoveryTicks===0&&sim.plannedRoute.length>1&&sim.waypoint>=sim.plannedRoute.length&&Math.abs(sim.linearVelocity)<2&&Math.abs(sim.angularVelocity)<.05&&sim.scans>=12;
 }
 
 // Online ground-truth diagnostics, in the shared initial coordinate frame (no alignment fit).

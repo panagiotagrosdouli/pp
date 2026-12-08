@@ -884,7 +884,9 @@ export function CampusFlight({
           new THREE.Vector3(0,.18,4),
           new THREE.Vector3(0,altitude,4),
           new THREE.Vector3(0,altitude,26),
-          new THREE.Vector3(0,altitude,4));
+          new THREE.Vector3(0,altitude,4),
+          new THREE.Vector3(0,2.2,4),
+          new THREE.Vector3(0,.35,4));
         drone.position.copy(surveyRoute[0]);
         element.dataset.surveyGeometry="mapped-bounds";
         mappedReady=true;element.dataset.campusGeometry="osm-footprint-assumed-height";
@@ -1421,6 +1423,7 @@ export function CampusFlight({
             // Round cruise corners, but require a settled stop at lift-off/descent gates.
             const verticalGate=!next||Math.abs(surveyRoute[surveyIndex].y-surveyRoute[surveyIndex-1].y)>1||Math.abs(next.y-surveyRoute[surveyIndex].y)>1;
             const canBlend=!verticalGate;
+            const landing=surveyIndex===surveyRoute.length-1&&mappedReady;
             if((canBlend&&distance<1.6)||(!canBlend&&distance<.18&&surveyVelocity.length()<.4)){
               surveyIndex++;
               if(!canBlend)surveyVelocity.set(0,0,0);
@@ -1428,7 +1431,7 @@ export function CampusFlight({
               surveyDelta.normalize();
               // Reach the waypoint acceptance sphere before changing the target.
               // Acceleration limiting provides the continuous turn into the next leg.
-              surveyDelta.multiplyScalar(surveyTargetSpeed(distance,canBlend,Math.abs(surveyDelta.y)));
+              surveyDelta.multiplyScalar(Math.min(landing?.65:Infinity,surveyTargetSpeed(distance,canBlend,Math.abs(surveyDelta.y))));
               surveyPreviousVelocity.copy(surveyVelocity);
               if(Math.hypot(surveyDelta.x,surveyDelta.z)>.1)targetYaw=Math.atan2(-surveyDelta.x,-surveyDelta.z);
               const delta=advanceFlightDynamics(flightDynamics,surveyVelocity,surveyDelta,dt,targetYaw,verticalGate?2.5:5);
