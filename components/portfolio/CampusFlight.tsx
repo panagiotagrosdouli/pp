@@ -1327,33 +1327,33 @@ export function CampusFlight({
     const flightStory=[
   {
     "at": 0,
-    "label": "01 / WELCOME",
-    "title": "Hello! I'm Panagiota.",
-    "text": "Welcome to my world and to my personal website. Welcome to my world and to my personal website. I studied Electrical and Computer Engineering at Democritus University of Thrace (DUTH), here in Xanthi, Greece, from 2020 to 2026."
+    "label": "01 / THE BEGINNING",
+    "title": "Hello. I'm Panagiota.",
+    "text": "And this… is my world. Instead of asking you to read about me, I'd like to take you on a little journey. This is Democritus University of Thrace, in Xanthi, Greece, where I studied Electrical and Computer Engineering from 2020 to 2026."
   },
   {
     "at": 0.2,
-    "label": "02 / MY STUDIES",
-    "title": "Robotics fascinates me the most.",
-    "text": "I explored mathematics, physics, microelectronics, machine learning and computer vision. What I love about robotics is how machines can perceive their surroundings, understand the world and make decisions."
+    "label": "02 / CURIOSITY",
+    "title": "A different way to see the world.",
+    "text": "From mathematics and physics to microelectronics, machine learning and computer vision, I explored many ways of understanding the world. But one field fascinated me most: robotics. How can a machine perceive its surroundings, learn and decide what to do next?"
   },
   {
     "at": 0.43,
-    "label": "03 / MY INTERNSHIP",
-    "title": "From university to industry.",
-    "text": "In the summer of 2025, I interned at OZZIE Robotics in Thessaloniki, working on dataset preparation and segmentation model evaluation for an autonomous last-mile delivery robot."
+    "label": "03 / BEYOND THE CLASSROOM",
+    "title": "Putting curiosity into practice.",
+    "text": "In the summer of 2025, I interned at OZZIE Robotics in Thessaloniki. I worked on computer vision for an autonomous last-mile delivery robot, contributing to dataset preparation and segmentation model evaluation."
   },
   {
     "at": 0.65,
-    "label": "04 / MY DIPLOMA THESIS",
-    "title": "Predicting motion for safer roads.",
-    "text": "In November 2026, I completed my five-year Integrated Master's degree. My diploma thesis focused on predicting the trajectories of vulnerable road users at smart intersections."
+    "label": "04 / RESEARCH",
+    "title": "Understanding motion. Thinking ahead.",
+    "text": "In November 2026, I completed my five-year Integrated Master's degree. My diploma thesis explored how to predict the trajectories of vulnerable road users at smart intersections, to help autonomous vehicles make safer decisions."
   },
   {
     "at": 0.85,
-    "label": "05 / WHAT COMES NEXT",
-    "title": "There's so much more to explore.",
-    "text": "I'm interested in how autonomous vehicles can understand human behaviour, anticipate movement and make safer decisions. And now, let me show you a little more of my world."
+    "label": "05 / THE NEXT CHAPTER",
+    "title": "There is still so much to discover.",
+    "text": "What draws me to intelligent systems is the possibility of bringing mathematics, technology and human safety together. My journey is far from over. And if you're curious to know more about me… welcome to my world."
   }
 ];
     const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -1877,9 +1877,9 @@ export function CampusFlight({
     >
       <div className="pg-campus-render" ref={host} />
       <div className="pg-campus-caption">
-        <span ref={storyMarker}>01 / WELCOME</span>
-        <strong ref={storyTitle}>Hello! I&apos;m Panagiota.</strong>
-        <p ref={storyText} aria-live="polite">I studied Electrical and Computer Engineering at Democritus University of Thrace (DUTH), here in Xanthi, Greece, from 2020 to 2026.</p>
+        <span ref={storyMarker}>01 / THE BEGINNING</span>
+        <strong ref={storyTitle}>Hello. I&apos;m Panagiota.</strong>
+        <p ref={storyText} aria-live="polite">{"And this… is my world. Instead of asking you to read about me, I'd like to take you on a little journey. This is Democritus University of Thrace, in Xanthi, Greece, where I studied Electrical and Computer Engineering from 2020 to 2026."}</p>
         <small>ECE buildings A &amp; B only · mapped footprint where available · estimated heights · 6-DOF simulated flight · finite-range synthetic LiDAR</small>
       </div>
       {intro && <dialog ref={referenceDialog} aria-labelledby="campus-reference-title" onClose={()=>flightKeys.current.clear()} style={{width:"min(92vw, 900px)",maxHeight:"86dvh",overflow:"auto",background:"#f5f4ef",color:"#222",border:"1px solid #aaa",borderRadius:8,padding:20}}>
