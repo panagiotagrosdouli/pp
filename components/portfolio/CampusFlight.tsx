@@ -990,7 +990,13 @@ export function CampusFlight({
         const planBounds=new THREE.Box3().setFromObject(buildingGroup);
         const roadWest=planBounds.min.x-7;
         const roadSouth=planBounds.max.z+9;
-        const roadNorth=planBounds.min.z-10;
+        // Official facilities plan and Zourmpanos (2019), Fig. 3.2:
+        // the north road links Xanthi (west) to Architecture (east).
+        // It meets the western access road at a shallow angle.
+        // Width, offset and slope are read approximately from the diagram.
+        const northRoadSlope=-.16;
+        const northRoadZ=(x:number)=>planBounds.min.z-12+(x-planBounds.max.x)*northRoadSlope;
+        const roadNorth=northRoadZ(roadWest);
         const roadPath=new THREE.CatmullRomCurve3([
           new THREE.Vector3(roadWest,.035,roadNorth),
           new THREE.Vector3(roadWest,.035,(roadNorth+roadSouth)/2),
@@ -1015,6 +1021,20 @@ export function CampusFlight({
         const accessRoad=new THREE.Mesh(roadGeometry,new THREE.MeshStandardMaterial({color:0x777873,roughness:.97,side:THREE.DoubleSide,map:road.map,bumpMap:road.bumpMap,bumpScale:.025}));
         accessRoad.name="Illustrative road alignment from official site diagram";
         accessRoad.receiveShadow=true;scene.add(accessRoad);surfaces.push(accessRoad);
+        const mainRoadStart=planBounds.min.x-100,mainRoadEnd=planBounds.max.x+130;
+        const roadDx=mainRoadEnd-mainRoadStart,roadDz=northRoadZ(mainRoadEnd)-northRoadZ(mainRoadStart);
+        const mainRoadLength=Math.hypot(roadDx,roadDz);
+        const roadMid=(mainRoadStart+mainRoadEnd)/2;
+        const northRoadMat=material(0x92918a,0,.98);
+        applySurfaceMaps(northRoadMat,asphaltMaps,Math.max(1,mainRoadLength/8),.004);
+        if(northRoadMat.map){northRoadMat.map.repeat.set(mainRoadLength/8,1);northRoadMat.map.needsUpdate=true;}
+        if(northRoadMat.bumpMap){northRoadMat.bumpMap.repeat.set(mainRoadLength/8,1);northRoadMat.bumpMap.needsUpdate=true;}
+        const northRoad=box(mainRoadLength,.025,6.4,roadMid,.019,northRoadZ(roadMid),northRoadMat);
+        northRoad.rotation.y=-Math.atan2(roadDz,roadDx);
+        northRoad.castShadow=false;
+        northRoad.name="Northern access road toward Architecture (reference-informed)";
+        // Rendering context only; preserve the experiment's sensor geometry.
+        element.dataset.northAccessGeometry="official-plan-and-2019-aerial-approximation";
         // The official study-guide photograph (PDF page 4) shows a marked
         // asphalt parking area along the outside of the western connector.
         // Recreate that relationship; stall dimensions and count are illustrative.
@@ -2287,6 +2307,7 @@ export function CampusFlight({
         <button type="button" onClick={()=>referenceDialog.current?.close()} style={{float:"right"}}>Return to simulation</button>
         <h2 id="campus-reference-title">Electrical and Computer Engineering · Xanthi</h2>
         <p>Original photographic reference of the ECE department in its campus context, not AI-generated. The interactive 3D environment is an approximate reconstruction, not a measured digital twin.</p>
+        <p>Building A (north): teaching rooms, amphitheatres and secretariat — 6,606.43 m². Building B (south): offices and student workspaces — 5,119.71 m². Both are described as two-storey buildings by the department; model heights are estimated. <a href="https://www.ee.duth.gr/en/the-department/facilities/" target="_blank" rel="noreferrer">Official facilities description</a> · <a href="https://www.ee.duth.gr/wp-content/uploads/diataksi_ktiriwn_tmimatos.jpg" target="_blank" rel="noreferrer">Official site plan</a> · <a href="https://repo.lib.duth.gr/jspui/bitstream/123456789/16186/1/ZourmpanosD_2019.pdf#page=41" target="_blank" rel="noreferrer">2019 aerial reference, Fig. 3.2</a>.</p>
         <figure style={{margin:"16px 0"}}>
           <Image src={photoSrc} alt="Kimmeria campus aerial photograph, with Electrical and Computer Engineering in the right background" width={3829} height={1934} unoptimized style={{width:"100%",height:"auto"}} />
           <figcaption>Gepsimos, September 2026 · <a href="https://commons.wikimedia.org/wiki/File:Democritus_University_of_Thrace_buildings_in_Xanthi.jpg" target="_blank" rel="noreferrer">Original photograph</a> · <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noreferrer">CC0 1.0</a></figcaption>
