@@ -1134,10 +1134,36 @@ export function CampusFlight({
         }
         terrainGeometry.setAttribute("color",new THREE.BufferAttribute(terrainColors,3));
         const terrainMaterial=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1});
-        applySurfaceMaps(terrainMaterial,grassMaps,terrainExtent/12,.003);
+        // No repeated texture on the broad terrain: aerial screenshots showed obvious stripes.
+        // World-space vertex colors supply the nonperiodic variation.
         const terrain=new THREE.Mesh(terrainGeometry,terrainMaterial);
         terrain.position.y=-.155;terrain.receiveShadow=true;scene.add(terrain);
         element.dataset.terrainAppearance="continuous-nonperiodic-land-cover";
+        // Real surrounding OSM building outlines. Context only: no invented
+        // footprint if unavailable and no changes to the experimental surfaces.
+        element.dataset.neighbourBuildingCount="0";
+        void fetch(basePath+"/media/duth-neighbour-buildings.json",{signal:footprintAbort.signal})
+          .then(response=>{if(!response.ok)throw Error("neighbour footprints unavailable");return response.json();})
+          .then((data:{source:string;buildings:{id:number;ring:number[][];height:number;roofColor?:string}[]})=>{
+            if(disposed||data.source!=="openstreetmap"||!Array.isArray(data.buildings)||data.buildings.length>150)return;
+            const context=new THREE.Group();context.name="OSM surrounding buildings (context only)";
+            const wallMat=material(0xd6d5ce,0,.94),defaultRoof=material(0xb7b7ad,0,.92);
+            let count=0;
+            for(const b of data.buildings){
+              if(b.id===468190902||!Array.isArray(b.ring)||b.ring.length<4||b.ring.length>500||
+                !Number.isFinite(b.height)||b.height<2||b.height>40||
+                b.ring.some(p=>!Array.isArray(p)||p.length!==2||!Number.isFinite(p[0])||!Number.isFinite(p[1])||Math.abs(p[0]-24.91409)>.005||Math.abs(p[1]-41.13966)>.005))continue;
+              const polygon=b.ring.slice(0,-1).map(([lon,lat])=>new THREE.Vector2((lon-24.91409)*111319.49*Math.cos(41.13966*Math.PI/180)+3,(lat-41.13966)*111319.49+10));
+              const bb=new THREE.Box2().setFromPoints(polygon);
+              if(Math.abs(THREE.ShapeUtils.area(polygon))<10||bb.intersectsBox(new THREE.Box2(new THREE.Vector2(planBounds.min.x-12,-planBounds.max.z-12),new THREE.Vector2(planBounds.max.x+12,-planBounds.min.z+12))))continue;
+              const geometry=new THREE.ExtrudeGeometry(new THREE.Shape(polygon),{depth:b.height,bevelEnabled:false});
+              geometry.rotateX(-Math.PI/2);
+              const roofMat=b.roofColor&&/^#[0-9a-f]{6}$/i.test(b.roofColor)?material(Number.parseInt(b.roofColor.slice(1),16),0,.92):defaultRoof;
+              const mesh=new THREE.Mesh(geometry,[roofMat,wallMat]);mesh.name="OSM building "+b.id;mesh.receiveShadow=true;context.add(mesh);count++;
+            }
+            if(count){scene.add(context);element.dataset.neighbourBuildingCount=String(count);refreshStatic();}
+            else{wallMat.dispose();defaultRoof.dispose();}
+          }).catch(()=>{if(!disposed)element.dataset.neighbourBuildingCount="0";});
         // Optional SRTM v3 elevation samples around the real ECE coordinates.
         // Only the distant visual context uses these elevations. The campus
         // foreground stays level for the existing synthetic robotics experiment.

@@ -48,3 +48,5 @@ next-env.d.ts
 /public/env/campus-visual-assets.json
 
 /public/media/duth-regional-elevation.json
+
+/public/media/duth-neighbour-buildings.json

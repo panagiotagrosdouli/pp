@@ -29,3 +29,6 @@ await import('./prepare-campus-visuals.mjs');
 
 // Optional real regional elevations; no third-party runtime requests.
 await import('./prepare-campus-elevation.mjs');
+
+// Optional mapped neighbouring buildings; no third-party runtime requests.
+await import('./prepare-campus-neighbours.mjs');
