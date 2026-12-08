@@ -1327,33 +1327,33 @@ export function CampusFlight({
     const flightStory=[
   {
     "at": 0,
-    "label": "01 / WHERE IT BEGAN",
-    "title": "This is where I studied.",
-    "text": "I studied Electrical and Computer Engineering at Democritus University of Thrace (DUTH), here in Xanthi, Greece, from 2020 to 2026."
+    "label": "01 / WELCOME",
+    "title": "Hello! I'm Panagiota.",
+    "text": "Welcome to my world and to my personal website. Welcome to my world and to my personal website. I studied Electrical and Computer Engineering at Democritus University of Thrace (DUTH), here in Xanthi, Greece, from 2020 to 2026."
   },
   {
     "at": 0.2,
-    "label": "02 / MY INTERESTS",
-    "title": "How do machines understand the world?",
-    "text": "My interests lie in robotics, machine learning and computer vision — especially how robots perceive their surroundings and make decisions."
+    "label": "02 / MY STUDIES",
+    "title": "Robotics fascinates me the most.",
+    "text": "I explored mathematics, physics, microelectronics, machine learning and computer vision. What I love about robotics is how machines can perceive their surroundings, understand the world and make decisions."
   },
   {
     "at": 0.43,
-    "label": "03 / PRACTICAL EXPERIENCE",
+    "label": "03 / MY INTERNSHIP",
     "title": "From university to industry.",
-    "text": "In 2025, I interned at OZZIE Robotics in Thessaloniki, working on datasets and evaluating a YOLO-based segmentation model for an autonomous delivery robot."
+    "text": "In the summer of 2025, I interned at OZZIE Robotics in Thessaloniki, working on dataset preparation and segmentation model evaluation for an autonomous last-mile delivery robot."
   },
   {
     "at": 0.65,
     "label": "04 / MY DIPLOMA THESIS",
     "title": "Predicting motion for safer roads.",
-    "text": "I completed my five-year Integrated MEng in 2026. My diploma thesis focused on predicting the trajectories of vulnerable road users at smart intersections."
+    "text": "In November 2026, I completed my five-year Integrated Master's degree. My diploma thesis focused on predicting the trajectories of vulnerable road users at smart intersections."
   },
   {
     "at": 0.85,
     "label": "05 / WHAT COMES NEXT",
-    "title": "I want to keep exploring.",
-    "text": "I am interested in how perception, learning and navigation come together in autonomous systems. This simulated robot illustrates one of the problems that fascinates me: how to build a map while moving through an environment."
+    "title": "There's so much more to explore.",
+    "text": "I'm interested in how autonomous vehicles can understand human behaviour, anticipate movement and make safer decisions. And now, let me show you a little more of my world."
   }
 ];
     const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -1877,8 +1877,8 @@ export function CampusFlight({
     >
       <div className="pg-campus-render" ref={host} />
       <div className="pg-campus-caption">
-        <span ref={storyMarker}>01 / WHERE IT BEGAN</span>
-        <strong ref={storyTitle}>This is where I studied.</strong>
+        <span ref={storyMarker}>01 / WELCOME</span>
+        <strong ref={storyTitle}>Hello! I&apos;m Panagiota.</strong>
         <p ref={storyText} aria-live="polite">I studied Electrical and Computer Engineering at Democritus University of Thrace (DUTH), here in Xanthi, Greece, from 2020 to 2026.</p>
         <small>ECE buildings A &amp; B only · mapped footprint where available · estimated heights · 6-DOF simulated flight · finite-range synthetic LiDAR</small>
       </div>
