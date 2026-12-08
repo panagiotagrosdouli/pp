@@ -786,6 +786,45 @@ export function CampusFlight({
           const hatch=box(1.65,.32,1.25,distant.x,9.16,-distant.y,roofEquipment,buildingGroup);
           registerObstacle("illustrative-roof-hatch",hatch);surfaces.push(hatch);
         }
+        // Fig. 3.2, Zourmpanos (2019): two adjacent polygonal roof forms
+        // on the north end of Building A, with different muted roof finishes.
+        // Match their exterior corners against the actual OSM outline instead
+        // of generating generic octagons. Closing edges and vertical profiles
+        // are inferred; the image does not establish roof pitch or elevation.
+        const roofAnchors=[
+          [[14.361,-46.309],[26.526,-48.435],[34.029,-54.246],[32.193,-64.699],[21.093,-68.773],[8.669,-64.977]],
+          [[8.669,-64.977],[1.442,-68.161],[-7.922,-65.122],[-11.771,-60.235],[-6.749,-48.146]]
+        ];
+        const roofFinishes=[0xb8bca7,0xc3b69b];
+        let amphitheatreCount=0;
+        roofAnchors.forEach((anchors,index)=>{
+          const outline=anchors.map(([x,z])=>vertices.find(p=>Math.hypot(p.x-(x+3),p.y-(-z+10))<.25));
+          if(outline.some(p=>!p))return;
+          const polygon=outline as THREE.Vector2[];
+          const center=polygon.reduce((sum,p)=>sum.add(p),new THREE.Vector2()).multiplyScalar(1/polygon.length);
+          // Keep the decorative cap inside the current parapet height envelope.
+          const inner=polygon.map(p=>center.clone().lerp(p,.96));
+          const upper=inner.map(p=>center.clone().lerp(p,.74));
+          const positions:number[]=[],triangles:number[]=[];
+          for(const [ring,height] of [[inner,9.035],[upper,9.22]] as const){
+            for(const p of ring)positions.push(p.x,height,-p.y);
+          }
+          const n=inner.length;
+          for(let k=0;k<n;k++){
+            const next=(k+1)%n;
+            triangles.push(k,next,n+k,next,n+next,n+k);
+          }
+          for(const [a,b,c] of THREE.ShapeUtils.triangulateShape(upper.slice(),[]))triangles.push(n+a,n+b,n+c);
+          const geo=new THREE.BufferGeometry();
+          geo.setAttribute("position",new THREE.Float32BufferAttribute(positions,3));
+          geo.setIndex(triangles);geo.computeVertexNormals();
+          const cap=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:roofFinishes[index],roughness:.89,side:THREE.DoubleSide}));
+          cap.name="Building A polygonal roof "+(index+1)+" (2019 aerial-informed, unmeasured)";
+          cap.receiveShadow=true;buildingGroup.add(cap);
+          // No change to sensor or collision geometry: cap is visual-only.
+          amphitheatreCount++;
+        });
+        element.dataset.amphitheatreRoofCount=String(amphitheatreCount);
         element.dataset.roofGeometry="photo-referenced-unmeasured";
         const supportMat=material(0x456b56,.20,.68);
         const bridgeWindowMat=material(0x38474c,.22,.33);
