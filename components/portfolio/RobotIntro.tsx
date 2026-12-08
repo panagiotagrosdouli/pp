@@ -398,7 +398,7 @@ export function RobotIntro() {
 
   return <>
     {flight && <div className="pg-opening-cover" aria-label="Preparing campus flight">
-      <div className="pg-campus-caption"><span>01 / THE BEGINNING</span><strong>Every journey begins somewhere.</strong><p>Mine began at Democritus University of Thrace (DUTH), where I studied Electrical and Computer Engineering at the Kimmeria campus in Xanthi.</p><small>Preparing the interactive campus reconstruction…</small></div>
+      <div className="pg-campus-caption"><span>01 / WHERE IT BEGAN</span><strong>This is where I studied.</strong><p>I studied Electrical and Computer Engineering at Democritus University of Thrace (DUTH), here in Xanthi, Greece, from 2020 to 2026.</p><small>Preparing the interactive campus reconstruction…</small></div>
       <button type="button" className="pg-loading-skip" onClick={finish}>Skip intro ↗</button>
     </div>}
     {(flight || active) && <CampusFlight

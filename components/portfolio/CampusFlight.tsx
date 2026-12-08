@@ -1325,12 +1325,37 @@ export function CampusFlight({
     let completed = false;
     let lastStoryChapter=-1;
     const flightStory=[
-      {at:0,label:"01 / THE BEGINNING",title:"Every journey begins somewhere.",text:"Mine began at Democritus University of Thrace (DUTH), where I studied Electrical and Computer Engineering at the Kimmeria campus in Xanthi, Greece."},
-      {at:.20,label:"02 / DISCOVERY",title:"Learning to understand the world.",text:"During my studies, I discovered how mathematics, software and artificial intelligence can help machines perceive and interpret their surroundings."},
-      {at:.43,label:"03 / FROM THEORY TO PRACTICE",title:"Taking engineering into industry.",text:"In 2025, my robotics and computer vision internship at OZZIE Robotics brought academic knowledge into an industrial setting."},
-      {at:.65,label:"04 / A NEW CHAPTER",title:"From university to engineering.",text:"In 2026, I completed my five-year Integrated MEng and diploma thesis on vulnerable road-user trajectory prediction."},
-      {at:.85,label:"05 / PERCEPTION INTO ACTION",title:"The curiosity continues.",text:"Robotics connects my interests in perception, intelligence and autonomous motion. Now, let us explore how a mobile robot builds a map of its surroundings."}
-    ];
+  {
+    "at": 0,
+    "label": "01 / WHERE IT BEGAN",
+    "title": "This is where I studied.",
+    "text": "I studied Electrical and Computer Engineering at Democritus University of Thrace (DUTH), here in Xanthi, Greece, from 2020 to 2026."
+  },
+  {
+    "at": 0.2,
+    "label": "02 / MY INTERESTS",
+    "title": "How do machines understand the world?",
+    "text": "My interests lie in robotics, machine learning and computer vision — especially how robots perceive their surroundings and make decisions."
+  },
+  {
+    "at": 0.43,
+    "label": "03 / PRACTICAL EXPERIENCE",
+    "title": "From university to industry.",
+    "text": "In 2025, I interned at OZZIE Robotics in Thessaloniki, working on datasets and evaluating a YOLO-based segmentation model for an autonomous delivery robot."
+  },
+  {
+    "at": 0.65,
+    "label": "04 / MY DIPLOMA THESIS",
+    "title": "Predicting motion for safer roads.",
+    "text": "I completed my five-year Integrated MEng in 2026. My diploma thesis focused on predicting the trajectories of vulnerable road users at smart intersections."
+  },
+  {
+    "at": 0.85,
+    "label": "05 / WHAT COMES NEXT",
+    "title": "I want to keep exploring.",
+    "text": "I am interested in how perception, learning and navigation come together in autonomous systems. This simulated robot illustrates one of the problems that fascinates me: how to build a map while moving through an environment."
+  }
+];
     const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
     let motionAllowed = !motionPreference.matches;
     const resume = () => {
@@ -1852,9 +1877,9 @@ export function CampusFlight({
     >
       <div className="pg-campus-render" ref={host} />
       <div className="pg-campus-caption">
-        <span ref={storyMarker}>01 / THE BEGINNING</span>
-        <strong ref={storyTitle}>Every journey begins somewhere.</strong>
-        <p ref={storyText} aria-live="polite">Mine began at Democritus University of Thrace (DUTH), where I studied Electrical and Computer Engineering at the Kimmeria campus in Xanthi, Greece.</p>
+        <span ref={storyMarker}>01 / WHERE IT BEGAN</span>
+        <strong ref={storyTitle}>This is where I studied.</strong>
+        <p ref={storyText} aria-live="polite">I studied Electrical and Computer Engineering at Democritus University of Thrace (DUTH), here in Xanthi, Greece, from 2020 to 2026.</p>
         <small>ECE buildings A &amp; B only · mapped footprint where available · estimated heights · 6-DOF simulated flight · finite-range synthetic LiDAR</small>
       </div>
       {intro && <dialog ref={referenceDialog} aria-labelledby="campus-reference-title" onClose={()=>flightKeys.current.clear()} style={{width:"min(92vw, 900px)",maxHeight:"86dvh",overflow:"auto",background:"#f5f4ef",color:"#222",border:"1px solid #aaa",borderRadius:8,padding:20}}>
