@@ -777,3 +777,19 @@ body:has(.pg-opening-cover),body:has(.pg-campus-flight){overflow:hidden}
 }
 @media(max-width:400px){.clean-portfolio.pg-signature-home .pg-narrative-hero {padding:18px}.clean-portfolio.pg-signature-home .pg-hero-copy .pg-signature-launch,.clean-portfolio.pg-signature-home .pg-hero-copy .clean-primary {width:100%;justify-content:space-between}}
 @media print{.clean-portfolio.pg-signature-home .pg-narrative-hero {background:#fff;color:#111;--ink:#111;--teal:#075e74;--soft-ink:#333;--quiet:#444;--clean-muted:#444;border:0;padding:0}.clean-portfolio.pg-signature-home .pg-narrative-hero::before{display:none}.clean-portfolio.pg-signature-home .clean-actions{display:none}}
+
+/* Preview QA: resolve inherited theme values inside the always-dark hero. */
+.clean-portfolio.pg-signature-home .pg-narrative-hero {
+  --mode-ink:#f3f8ff; --mode-text:#d4e1ee; --mode-quiet:#b0c5d8;
+  --mode-line:#486079; --mode-accent:#83e5e3; --mode-panel:#19364c;
+}
+.clean-portfolio.pg-signature-home .pg-companion-guide .pg-world-replay {
+  color:#eef8ff; background:#142b41; border-color:#7396aa;
+}
+.clean-portfolio.pg-signature-home .pg-companion-guide .pg-world-replay:hover {
+  background:#264b60; border-color:#83e5e3;
+}
+/* The short homepage should remain complete in full-page captures and print. */
+.clean-portfolio.pg-signature-home .clean-section {
+  content-visibility:visible; contain-intrinsic-size:none;
+}
