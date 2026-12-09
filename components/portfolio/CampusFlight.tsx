@@ -153,6 +153,7 @@ export function CampusFlight({
   const flightKeys=useRef(new Set<string>());
   const [flightReady,setFlightReady]=useState(false);
   const [flightHud,setFlightHud]=useState("Ready for takeoff");
+  const [hasFlightLog,setHasFlightLog]=useState(false);
   const flightLog=useRef<string[]>([]);
   const flightLogStart=useRef<number|null>(null);
   const exportFlightLog=()=>{
@@ -2346,8 +2347,8 @@ export function CampusFlight({
           const attitude=drone.rotation;
           const pitch=attitude.x*deg,yaw=attitude.y*deg,roll=attitude.z*deg;
           setFlightHud(`Altitude ${drone.position.y.toFixed(1)} ${unit} · Speed ${velocity.length().toFixed(1)} ${unit}/s · Thrust ${flightDynamics.thrust.toFixed(1)} N · Pitch ${pitch.toFixed(1)}° · Yaw ${yaw.toFixed(1)}° · Roll ${roll.toFixed(1)}°`);
-          if(modelReady&&start&&flightElapsed>1500){
-            if(flightLogStart.current===null)flightLogStart.current=now;
+          if(modelReady&&start&&(flightElapsed>1500||pilotRef.current)){
+            if(flightLogStart.current===null){flightLogStart.current=now;setHasFlightLog(true);}
             const elapsed=(now-flightLogStart.current)/1000;
             flightLog.current.push([elapsed.toFixed(3),unit,...[drone.position.x,drone.position.y,drone.position.z,velocity.length(),pitch,yaw,roll,flightDynamics.thrust,...flightDynamics.rotorThrusts].map(v=>v.toFixed(4))].join(","));
             if(flightLog.current.length>7200)flightLog.current.shift();
@@ -2807,7 +2808,7 @@ export function CampusFlight({
       </aside>}
       {intro && flightReady && !(pilot&&flightCamera==="oblique") && <aside className="pg-flight-console" aria-label="Drone flight controls">
         <button type="button" onClick={()=>{flightKeys.current.clear();referenceDialog.current?.showModal();}}>Environment references</button>
-        <details className="pg-flight-telemetry"><summary>Live flight telemetry</summary><span className="pg-flight-readout" aria-live="off">{flightHud}</span><button type="button" onClick={exportFlightLog} disabled={flightLog.current.length===0}>Export flight CSV ↓</button><small>Simulated measurements · approx. 4 Hz display samples · Y-up frame · pitch X, yaw Y, roll Z · latest 7,200 samples.</small></details>
+        <details className="pg-flight-telemetry"><summary>Live flight telemetry</summary><span className="pg-flight-readout" aria-live="off">{flightHud}</span><button type="button" onClick={exportFlightLog} disabled={!hasFlightLog}>Export flight CSV ↓</button><small>Simulated measurements · approx. 4 Hz display samples · Y-up frame · pitch X, yaw Y, roll Z · latest 7,200 samples.</small></details>
         <div className="pg-flight-sensor" role="group" aria-label="Sensor display">
           <span>DISPLAY</span>
           <div className="pg-flight-views">
