@@ -27,7 +27,19 @@ export default function ResearchPage() {
           </p>
         </header>
 
-        <nav className="workspace-jump" aria-label="Research topics"><a href="#thesis-project-title">01 / Motion prediction</a><a href="#dynnav-project-title">02 / Recoverability</a><Link href="/projects">03 / Engineering studies ↗</Link></nav>
+        <nav className="workspace-jump" aria-label="Research topics"><a href="#thesis-project-title">01 / Motion prediction</a><a href="#dynnav-project-title">02 / Recoverability</a><Link href="/projects">03 / Engineering studies ↗</Link><Link href="/research/lab">04 / Scientific Lab ↗</Link></nav>
+        <section className="clean-section" aria-labelledby="evidence-index-heading">
+          <p className="clean-label">Research command center / evidence index</p>
+          <h2 id="evidence-index-heading">Research at a glance</h2>
+          <div className="research-evidence-index">
+            {[
+              ["Diploma thesis","Completed 2026","Data-driven trajectory forecasting; methodology and metric definitions","/projects/diploma-thesis"],
+              ["DynNav","Research prototype","Controlled grid-world route and returnability comparisons","/projects/dynnav"],
+              ["Predictive delivery robotics","Documented simulator run","Gazebo/Nav2 runtime telemetry from one configuration","/projects/predictive-ros2-delivery-robot"],
+              ["ROS 2 risk-aware navigation","Partial runtime verification","Planner plugin, sensors and SLAM map; full goal completion not established","/projects/ros2-risk-aware-navigation"],
+            ].map(([title,status,evidence,href])=><Link className="research-evidence-record" key={href} href={href}><span>{status}</span><strong>{title}</strong><p>{evidence}</p><small>Evidence and limitations ↗</small></Link>)}
+          </div>
+        </section>
         <div className="pg-research-axis" aria-label="Research themes"><span>01 · Observe</span><span>02 · Predict</span><span>03 · Decide</span><span>04 · Evaluate</span></div>
         <section className="clean-section pg-research-study" aria-labelledby="thesis-project-title">
           <p className="clean-label">Diploma thesis · Completed 2026</p>

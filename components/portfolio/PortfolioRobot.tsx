@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {retrievePortfolioTopic} from "@/lib/portfolioGuide";
+import {localizedPortfolioTopic} from "@/lib/portfolioGuide";
 import * as THREE from "three";
 import {loadICub,type ICubRig} from "@/lib/icubModel";
 import {companionPose,stepCompanion,type CompanionAction} from "@/lib/companionMotion";
@@ -131,12 +131,18 @@ export function PortfolioRobot() {
   const [guide, setGuide] = useState(false);
   const [message, setMessage] = useState(0);
   const [question,setQuestion]=useState("");
-  const [answer,setAnswer]=useState<ReturnType<typeof retrievePortfolioTopic>|undefined>(undefined);
+  const [language,setLanguage]=useState<"en"|"el">("en");
+  const [answer,setAnswer]=useState<ReturnType<typeof localizedPortfolioTopic>|undefined>(undefined);
   const [voice, setVoice] = useState(false);
   const guideButton = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (guide) closeButton.current?.focus(); }, [guide]);
-  const messages = [
+  const messages = language==="el" ? [
+    {title:"Γνώρισε την Παναγιώτα",body:"Καλώς ήρθες στο προσωπικό ερευνητικό portfolio της Παναγιώτας Γροσδούλη, Ηλεκτρολόγου Μηχανικού και Μηχανικού Υπολογιστών, αποφοίτου του ΔΠΘ το 2026."},
+    {title:"Από τις σπουδές στην πράξη",body:"Το 2025 πραγματοποίησε πρακτική στη ρομποτική και την υπολογιστική όραση στην OZZIE Robotics."},
+    {title:"Εξερεύνησε την έρευνα",body:"Η διπλωματική της αφορά την πρόβλεψη τροχιών ευάλωτων χρηστών του δρόμου σε έξυπνες διασταυρώσεις."},
+    {title:"Επικοινωνία",body:"Επισκέψου τη σελίδα Contact για επιστημονική ή επαγγελματική συνεργασία."},
+  ] : [
     { title: "Meet Panagiota", body: "Welcome to my world. Meet Panagiota Grosdouli, an Electrical and Computer Engineer who completed her five-year Integrated MEng at Democritus University of Thrace, known as DUTH, a public university in Greece, in 2026. Her passion is robotics and intelligent systems." },
     { title: "From university to industry", body: "Her journey began in Xanthi, where she studied electrical and computer engineering. In 2025, she brought her academic knowledge into industry during a robotics and computer vision internship at OZZIE Robotics. After completing her degree in 2026, she is building her career around intelligent systems, perception and robotics." },
     { title: "Explore her research", body: "Her diploma thesis is titled Trajectory Prediction of Vulnerable Road Users at Smart Intersections for Road Safety and Autonomous Driving Applications." },
@@ -164,10 +170,11 @@ export function PortfolioRobot() {
     if (voice) { stopVoice(); return; }
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(answer?.body??messages[message].body);
-    utterance.lang = "en-US";
+    utterance.lang = language==="el"?"el-GR":"en-US";
     utterance.rate = 0.92;
     const voices = window.speechSynthesis.getVoices();
-    const preferred = voices.find(v => /^en[-_]US/i.test(v.lang) && /natural|premium|enhanced|neural/i.test(v.name)) ?? voices.find(v => /^en[-_]US/i.test(v.lang));
+    const matches=(v:SpeechSynthesisVoice)=>language==="el"?/^el/i.test(v.lang):/^en[-_]US/i.test(v.lang);
+    const preferred = voices.find(v => matches(v) && /natural|premium|enhanced|neural/i.test(v.name)) ?? voices.find(matches);
     if (preferred) utterance.voice = preferred;
     const session = ++speechSession.current;
     utterance.onstart = () => { if (session === speechSession.current) speaking.current = true; };
@@ -461,18 +468,19 @@ export function PortfolioRobot() {
     <aside className="pg-guide pg-companion-guide" aria-label="Portfolio profile guide" onKeyDown={(event) => { if (event.key === "Escape" && guide) closeGuide(); }}>
       {guide && <section id="pg-companion-guide-panel" className="pg-guide-panel" aria-labelledby="pg-guide-title">
         <div className="pg-guide-head"><span>PG / PROFILE GUIDE</span><button ref={closeButton} type="button" onClick={closeGuide} aria-label="Close guide">×</button></div>
+        <div className="pg-guide-actions" role="group" aria-label="Guide language">{(["en","el"] as const).map(lang=><button type="button" key={lang} aria-pressed={language===lang} onClick={()=>{stopVoice();setLanguage(lang);setAnswer(undefined);setMessage(0);}}>{lang==="en"?"English":"Ελληνικά"}</button>)}</div>
         <strong id="pg-guide-title">{messages[message].title}</strong>
         <p aria-live="polite">{messages[message].body}</p>
-        <form className="pg-guide-search" onSubmit={event=>{event.preventDefault();stopVoice();setAnswer(retrievePortfolioTopic(question));waveRequest.current+=1;}}>
-          <label htmlFor="pg-guide-question">Ask about my work</label><input id="pg-guide-question" value={question} onChange={event=>setQuestion(event.target.value)} placeholder="Thesis, SLAM, experience…" maxLength={240} required/><button type="submit">Ask ↗</button>
+        <form className="pg-guide-search" onSubmit={event=>{event.preventDefault();stopVoice();setAnswer(localizedPortfolioTopic(question,language));waveRequest.current+=1;}}>
+          <label htmlFor="pg-guide-question">{language==="el"?"Ρώτησε για την έρευνά μου":"Ask about my work"}</label><input id="pg-guide-question" value={question} onChange={event=>setQuestion(event.target.value)} placeholder={language==="el"?"Διπλωματική, SLAM, εμπειρία…":"Thesis, SLAM, experience…"} maxLength={240} required/><button type="submit">{language==="el"?"Ρώτησε ↗":"Ask ↗"}</button>
         </form>
-        {answer!==undefined&&<div className="pg-guide-answer" aria-live="polite">{answer?<><strong>{answer.title}</strong><p>{answer.body}</p><Link className="clean-link" href={answer.href}>Read source ↗</Link></>:<p>I could not match that question. Try thesis, SLAM, education or experience.</p>}</div>}
+        {answer!==undefined&&<div className="pg-guide-answer" aria-live="polite">{answer?<><strong>{answer.title}</strong><p>{answer.body}</p><Link className="clean-link" href={answer.href}>Read source ↗</Link></>:<p>{language==="el"?"Δεν βρέθηκε αντίστοιχη απάντηση. Δοκίμασε διπλωματική, SLAM ή σπουδές.":"I could not match that question. Try thesis, SLAM, education or experience."}</p>}</div>}
         <small>Local portfolio knowledge guide · not generative AI</small>
         <small>{modelReady?"iCub Genova03 · articulated URDF simulation · ":"Illustrative fallback model · "}{modelReady&&<a href="https://github.com/robotology/icub-models" target="_blank" rel="noreferrer">Model source (CC BY-SA 4.0)</a>}</small>
         <div className="pg-guide-actions" aria-label="Robot gestures">{(["wave","nod","present","scan"] as const).map(action=><button type="button" key={action} onClick={()=>requestAction(action)} disabled={!modelReady}>{({wave:"Wave",nod:"Nod",present:"Present",scan:"Look around"})[action]}</button>)}</div>
         <div className="pg-guide-actions">
           <button type="button" onClick={() => { stopVoice(); setMessage(n => (n + 1) % messages.length); waveRequest.current += 1; }}>Next ↗</button>
-          <button type="button" onClick={listen}>{voice ? "Stop voice" : "Listen"}</button>
+          <button type="button" onClick={listen}>{voice ? (language==="el"?"Διακοπή":"Stop voice") : (language==="el"?"Άκουσε":"Listen")}</button>
           <button type="button" onClick={() => { closeGuide(); window.dispatchEvent(new Event("pg-open-slam")); }}>SLAM demo</button>
         </div>
       </section>}

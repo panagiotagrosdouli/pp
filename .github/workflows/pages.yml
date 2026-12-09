@@ -28,6 +28,7 @@ jobs:
           npm run build
           test -f out/index.html
           test ! -f out/lab/index.html
+          test -f out/research/lab/index.html
           test -d out/_next
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

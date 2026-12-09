@@ -18,3 +18,14 @@ describe('Extended scientific experiments',()=>{
  it('has decreasing error with increasing Eb/N0',()=>expect(bpskBer(10)).toBeLessThan(bpskBer(1)));
  it('generates finite reachable inverse paths',()=>expect(experiment('inverse',1).every(s=>Math.abs(Math.hypot(s.x,s.y)-1)<1e-8)).toBe(true));
 });
+
+describe("Public lab experiment coverage",()=>{
+ it("returns finite samples at the supported parameter boundaries",()=>{
+  for(const [mode,lo,hi] of [
+   ["flight",.5,8],["trajectory",-1,1],["optical",.01,.6],["arm",-3.14,3.14],["lidar",0,.5],
+   ["localization",0,2],["inverse",.3,1.7],["ber",.01,.6],["quadrotor",0,5],["navigation",0,10],["slam",.02,.8]
+  ] as const){
+   for(const p of [lo,hi]){const rows=experiment(mode,p);expect(rows.length).toBeGreaterThan(0);expect(rows.every(row=>Object.values(row).every(Number.isFinite))).toBe(true);}
+  }
+ });
+});
