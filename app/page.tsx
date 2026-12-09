@@ -19,6 +19,7 @@ const thesis = projectMap["diploma-thesis"];
 export default function Home() {
   return (
     <main className="folio clean-portfolio pg-signature-home pg-research-lab-home">
+      <RobotIntro />
       <SiteNav />
       <div className="clean-wrap">
         <div className="lab-masthead"><span>PG / INDEPENDENT RESEARCH PORTFOLIO</span><span>ECE · DUTH · GREECE</span></div>
@@ -32,8 +33,8 @@ export default function Home() {
             <p className="research-intro">I explore how machines perceive, learn and move through the physical world. Robotics brings my interests in software, mathematics and computer vision together. I completed my five-year Integrated MEng at Democritus University of Thrace (DUTH), Greece, in 2026.</p>
             <div className="pg-sensor-strip" aria-label="Engineering fields"><span>Robotics</span><span>AI</span><span>Machine learning</span><span>Computer vision</span></div>
             <div className="clean-actions">
-              <Link className="clean-primary" href="/projects/diploma-thesis">Explore my diploma thesis <span aria-hidden="true">↗</span></Link>
               <WorldLaunch />
+              <Link className="clean-primary" href="/projects/diploma-thesis">Explore my diploma thesis <span aria-hidden="true">↗</span></Link>
               <Link className="clean-link" href="/cv">CV ↗</Link>
               
               
@@ -101,7 +102,6 @@ export default function Home() {
         <section className="clean-section pg-contact-band"><div><p className="clean-label">Next chapter</p><h2>Building intelligence for the physical world.</h2><p>I welcome conversations about robotics, perception, autonomous systems and scientific collaboration.</p></div><Link href="/contact" className="clean-primary">Get in touch ↗</Link></section>
       </div>
       <Footer />
-      <RobotIntro />
     </main>
   );
 }
