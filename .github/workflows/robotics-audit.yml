@@ -1,5 +1,13 @@
 name: Immersive robotics browser audit
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/browser_audit.py'
+      - 'components/portfolio/CampusFlight.tsx'
+      - 'components/portfolio/RobotIntro.tsx'
+      - 'components/portfolio/PortfolioRobot.tsx'
+      - '.github/workflows/robotics-audit.yml'
   workflow_dispatch:
   push:
     branches: [main]
