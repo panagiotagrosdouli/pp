@@ -565,6 +565,12 @@ def main() -> int:
                 if final.get("routeComplete") != "true" or final.get("blockedSteps") != "0":
                     failures.append(f"cinematic [preview] full autonomous mapping demonstration did not finish safely: {final}")
                 sim_time = float(final.get("simTime", "0"))
+                for checkpoint_name in ("takeoff", "campus-overview", "perception"):
+                    checkpoint = evidence.get(checkpoint_name, {})
+                    for metric in ("frameMedianMs", "frameP95Ms", "lidarComputeMs", "renderSubmitMs"):
+                        value = checkpoint.get(metric)
+                        if value is not None:
+                            performance[f"{checkpoint_name}_{metric}"] = float(value)
                 performance["courtyard_simulated_seconds"] = sim_time
                 if not 0 < sim_time <= 120:
                     failures.append(f"cinematic [simulation duration] full route took {sim_time:.1f}s")
