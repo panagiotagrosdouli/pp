@@ -6,5 +6,6 @@ export function campusFrameDistance(radius:number,verticalFovDeg:number,aspect:n
 }
 const smooth=(t:number)=>{t=Math.max(0,Math.min(1,t));return t*t*t*(t*(t*6-15)+10);};
 export function campusOverviewWeight(progress:number){
- return smooth((progress-.105)/.135)*smooth((.90-progress)/.14);
+ // Brief establishing shot; return to the aircraft during the survey.
+ return smooth((progress-.19)/.09)*smooth((.49-progress)/.10);
 }
