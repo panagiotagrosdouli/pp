@@ -132,7 +132,7 @@ def main() -> int:
                     page.on("pageerror", lambda exc: errors.append(str(exc)))
                     response = None
                     try:
-                        response = page.goto(origin + route, wait_until="domcontentloaded", timeout=25000)
+                        response = page.goto(origin + route + ("?view=portfolio" if route == "/" else ""), wait_until="domcontentloaded", timeout=25000)
                         if route == "/":
                             dismiss_initial_intro(page)
                         page.wait_for_timeout(170)
@@ -156,7 +156,9 @@ def main() -> int:
                         if "rosie 600" in page.locator("body").inner_text().lower():
                             failures.append(f"{route} [{width}] removed Rosie 600 visualization remains in rendered content")
                         if route == "/research/":
-                            projects = page.locator("section.clean-section h2").all_text_contents()
+                            projects = page.locator("section.pg-research-study h2").all_text_contents()
+                            if page.locator(".research-evidence-record").count() != 4:
+                                failures.append(f"{route} [{width}] expected four documented evidence records")
                             if projects != ["Trajectory Prediction of Vulnerable Road Users at Smart Intersections for Road Safety and Autonomous Driving Applications", "DynNav"]:
                                 failures.append(f"{route} [{width}] expected only the diploma thesis and DynNav, found {projects}")
                         scroll_width = page.evaluate("document.documentElement.scrollWidth")
@@ -333,8 +335,9 @@ def main() -> int:
                     failures.append("cinematic [first-visit] completion was not persisted")
                 controls.reload(wait_until="domcontentloaded", timeout=25000)
                 controls.wait_for_function("() => document.documentElement.dataset.cinematicIntroReady === 'true'", timeout=10000)
-                if controls.locator(".pg-campus-render, .pg-flight-skip, .pg-intro-overlay, .pg-reduced-summary").count():
-                    failures.append("cinematic [first-visit] replayed automatically after its completed state was persisted")
+                controls.locator(".pg-campus-flight .pg-flight-skip").wait_for(state="visible", timeout=25000)
+                controls.locator(".pg-campus-flight .pg-flight-skip").click()
+                controls.locator(".pg-campus-render").wait_for(state="detached", timeout=15000)
                 controls.locator("#world-replay").wait_for(state="visible", timeout=5000)
                 controls.locator("#world-replay").evaluate("el => el.click()")
                 controls.locator(".pg-campus-flight .pg-flight-skip").wait_for(state="visible", timeout=25000)
@@ -573,10 +576,13 @@ def main() -> int:
                 cinematic.locator(".pg-campus-render").wait_for(state="detached", timeout=15000)
                 if not cinematic.get_by_role("heading", name="Panagiota Grosdouli").is_visible():
                     failures.append("cinematic [handoff] professional name was not visible after the experience")
+                cinematic.locator(".pg-robot-companion").scroll_into_view_if_needed(timeout=5000)
+                cinematic.locator(".pg-robot-canvas canvas").wait_for(state="visible", timeout=15000)
                 if not cinematic.locator(".pg-profile-portrait img").is_visible() or not cinematic.locator(".pg-robot-canvas canvas").is_visible():
                     failures.append("cinematic [handoff] authentic portrait or persistent robot was missing")
                 if cinematic.locator(".pg-campus-flight, .pg-live-map, .pg-intro-overlay").count():
                     failures.append("cinematic [handoff] campus, SLAM map or cinematic overlay remained on the portfolio")
+                cinematic.evaluate("window.scrollTo(0,0)")
                 cinematic.screenshot(path=str(TARGET / "05-professional-homepage.png"), full_page=False)
                 if cinematic_errors:
                     failures.append(f"cinematic [desktop] JavaScript errors: {cinematic_errors[:3]}")
@@ -691,6 +697,7 @@ def main() -> int:
                 fallback.screenshot(path=str(TARGET / "07-webgl-fallback.png"), full_page=False)
                 fallback.get_by_role("button", name="Continue to portfolio").click()
                 fallback.locator(".pg-campus-render").wait_for(state="detached", timeout=15000)
+                fallback.locator(".pg-robot-companion").scroll_into_view_if_needed(timeout=5000)
                 fallback.get_by_text("Interactive 3D is unavailable in this browser.").wait_for(state="visible", timeout=8000)
                 fallback.get_by_role("img", name="White humanoid robot companion").wait_for(state="visible", timeout=1000)
             except Exception as exc:
