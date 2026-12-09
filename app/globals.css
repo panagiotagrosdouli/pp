@@ -793,3 +793,51 @@ body:has(.pg-opening-cover),body:has(.pg-campus-flight){overflow:hidden}
 .clean-portfolio.pg-signature-home .clean-section {
   content-visibility:visible; contain-intrinsic-size:none;
 }
+
+/* Research workspace: compact identity, documented project index and dedicated interactive lab. */
+.pg-research-lab-home .lab-masthead {display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:24px 0 12px;color:var(--quiet);font:600 10px/1.5 monospace;letter-spacing:.13em}
+.clean-portfolio.pg-signature-home.pg-research-lab-home .pg-narrative-hero {margin-top:0;grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);border-radius:16px;padding:clamp(28px,4.5vw,60px)}
+.clean-portfolio.pg-signature-home.pg-research-lab-home .pg-narrative-hero h1 {font-size:clamp(43px,5.2vw,74px);max-width:12ch}
+.clean-portfolio.pg-signature-home.pg-research-lab-home .pg-hero-media .pg-profile-portrait img {aspect-ratio:4/4.3}
+.pg-research-lab-home .lab-overview {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin-top:12px;border:1px solid var(--world-border);background:var(--world-border);border-radius:12px;overflow:hidden}
+.pg-research-lab-home .lab-overview>div {display:flex;flex-direction:column;gap:7px;min-width:0;background:var(--panel);padding:clamp(16px,2.4vw,27px)}
+.pg-research-lab-home .lab-overview-index,.pg-research-lab-home .lab-project-status {font:600 10px/1.5 monospace;letter-spacing:.09em;color:var(--teal)}
+.pg-research-lab-home .lab-overview strong {font-size:clamp(17px,2vw,24px);font-weight:650;line-height:1.2;letter-spacing:-.03em}
+.pg-research-lab-home .lab-overview small {font-size:12px;color:var(--clean-muted);line-height:1.6}
+.pg-research-lab-home .lab-section-nav {display:flex;flex-wrap:wrap;gap:8px 18px;padding:18px 0;border-bottom:1px solid var(--world-border);margin-top:16px}
+.pg-research-lab-home .lab-section-nav a {font-size:12px;font-weight:600;min-height:40px;display:inline-flex;align-items:center;color:var(--teal)}
+.pg-research-lab-home .lab-section-nav a:hover,.pg-research-lab-home .lab-project-action:hover {text-decoration:underline;text-underline-offset:4px}
+.pg-research-lab-home h2[id] {scroll-margin-top:100px}
+.pg-research-lab-home .lab-project-grid {display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:14px}
+.pg-research-lab-home .lab-project-feature,.pg-research-lab-home .lab-project-card {min-width:0;display:flex;flex-direction:column;border:1px solid var(--world-border);background:var(--panel);border-radius:14px;overflow:hidden;transition:border-color .2s,box-shadow .2s}
+.pg-research-lab-home .lab-project-feature:hover,.pg-research-lab-home .lab-project-card:hover {border-color:var(--teal);box-shadow:0 10px 24px var(--mode-shadow)}
+.pg-research-lab-home .lab-project-visual {position:relative;min-height:190px;aspect-ratio:16/9;background:#fff;border-bottom:1px solid var(--world-border)}
+.pg-research-lab-home .lab-project-visual img {object-fit:contain;padding:12px}
+.pg-research-lab-home .lab-project-body {display:flex;flex-direction:column;gap:12px;padding:clamp(20px,3vw,30px);flex:1}
+.pg-research-lab-home .lab-project-body h3 {font-size:clamp(20px,2.5vw,29px);font-weight:650;line-height:1.2;letter-spacing:-.035em;color:var(--ink)}
+.pg-research-lab-home .lab-project-body p {font-size:14px;color:var(--clean-muted);line-height:1.7}
+.pg-research-lab-home .lab-project-body small {font-size:11px;color:var(--quiet);line-height:1.5}
+.pg-research-lab-home .lab-project-action {display:block;margin-top:auto;padding-top:8px;font-size:13px;font-weight:650;color:var(--teal)}
+.pg-research-lab-home .lab-project-stack {display:grid;grid-template-rows:1fr 1fr;gap:14px;min-width:0}
+.pg-research-lab-home .lab-index-links {display:flex;gap:24px;flex-wrap:wrap;margin-top:24px}
+.pg-research-lab-home .lab-interactive-area {--paper:#0e2034;--ink:#f3f8ff;--soft-ink:#d4e1ee;--quiet:#b0c5d8;--teal:#83e5e3;--clean-muted:#c1d3e2;--world-border:#486079;--mode-paper:#142b41;--mode-ink:#f3f8ff;--mode-text:#d4e1ee;--mode-quiet:#b0c5d8;--mode-panel:#19364c;--mode-line:#486079;--mode-accent:#83e5e3;--mode-button:#83e5e3;--mode-button-ink:#10263b;--world-glass:#19364c;--rule:#486079;color:var(--ink);background:linear-gradient(145deg,#0b192c,#10293e);border:1px solid #314d67;border-radius:16px;padding:clamp(20px,4vw,48px)}
+.clean-portfolio.pg-signature-home.pg-research-lab-home .pg-lab-section {padding:0 0 32px;border-top:0}
+.pg-research-lab-home .pg-lab-section h2,.pg-research-lab-home .lab-companion-exhibit h2 {font:650 clamp(25px,3vw,39px)/1.12 Arial,sans-serif;letter-spacing:-.045em;color:var(--ink)}
+.pg-research-lab-home .pg-lab-grid article {border-radius:12px;background:#142b41;padding:18px}
+.pg-research-lab-home .pg-lab-diagram {border-radius:7px}
+.pg-research-lab-home .pg-lab-action {color:var(--teal)}
+.pg-research-lab-home .pg-lab-section>.clean-primary {margin-top:24px}
+.pg-research-lab-home .pg-case-note {margin-top:14px}
+.pg-research-lab-home .lab-companion-exhibit {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:center;border-top:1px solid var(--world-border);padding-top:32px}
+.pg-research-lab-home .lab-companion-exhibit h2 {margin:12px 0}
+.pg-research-lab-home .lab-companion-exhibit p:not(.clean-label) {color:var(--clean-muted);font-size:14px;line-height:1.75;max-width:48ch}
+.clean-portfolio.pg-signature-home.pg-research-lab-home .lab-companion-media {width:100%;max-width:none;padding:0}
+@media(max-width:900px){.pg-research-lab-home .lab-project-grid {grid-template-columns:1fr 1fr}}
+@media(max-width:760px){
+ .clean-portfolio.pg-signature-home.pg-research-lab-home .pg-narrative-hero {grid-template-columns:1fr;padding:24px}
+ .clean-portfolio.pg-signature-home.pg-research-lab-home .pg-narrative-hero h1 {font-size:clamp(37px,9vw,62px);max-width:none}
+ .pg-research-lab-home .lab-overview,.pg-research-lab-home .lab-project-grid,.pg-research-lab-home .lab-companion-exhibit {grid-template-columns:1fr}
+ .pg-research-lab-home .lab-project-stack {grid-template-rows:auto}
+ .pg-research-lab-home .lab-section-nav {gap:4px 14px}
+}
+@media print{.pg-research-lab-home .lab-interactive-area,.pg-research-lab-home .lab-section-nav {display:none}}
