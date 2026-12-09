@@ -958,3 +958,25 @@ body:has(.pg-opening-cover),body:has(.pg-campus-flight){overflow:hidden}
 .pg-signature-home .pg-opening-cover .pg-loading-skip {border-color:#83e5e3;color:#f3f8ff;background:#142b41}
 @media (scripting:none) {.pg-signature-home .pg-opening-cover {display:none!important}body:has(.pg-opening-cover) {overflow:auto}}
 @media print {.pg-signature-home .pg-opening-cover {display:none!important}}
+
+/* Intelligent Systems Lab: independent numerical workbench and evidence register. */
+.folio.clean-portfolio .pg-scientific-workspace .scientific-lab {margin:24px 0 0}
+.folio.clean-portfolio .science-tabs {gap:8px}
+.folio.clean-portfolio .science-tabs button {min-height:44px;border:1px solid var(--rule);border-radius:8px;background:var(--paper);color:var(--ink);font-weight:550}
+.folio.clean-portfolio .science-tabs button[aria-pressed=true] {background:var(--teal);color:var(--mode-button-ink);border-color:var(--teal)}
+.folio.clean-portfolio .science-console {background:var(--paper);border:1px solid var(--rule);border-radius:14px;align-items:start}
+.folio.clean-portfolio .science-console>div {min-width:0}
+.folio.clean-portfolio .science-console button {min-height:44px;color:var(--ink);border-color:var(--rule);border-radius:7px}
+.folio.clean-portfolio .science-console button:hover {border-color:var(--teal)}
+.folio.clean-portfolio .science-console figure {background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:12px}
+.folio.clean-portfolio .science-console input {accent-color:var(--teal);min-height:32px}
+.folio.clean-portfolio .science-equation {background:var(--panel);padding:14px;border:1px solid var(--rule);border-radius:8px}
+.folio.clean-portfolio .science-sample-count {font-size:12px;color:var(--quiet);margin-bottom:14px}
+.folio.clean-portfolio .research-evidence-index {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px}
+.folio.clean-portfolio .research-evidence-record {display:flex;flex-direction:column;gap:10px;min-width:0;padding:20px;border:1px solid var(--rule);border-radius:12px;background:var(--paper)}
+.folio.clean-portfolio .research-evidence-record:hover {border-color:var(--teal)}
+.folio.clean-portfolio .research-evidence-record>span {font:600 10px/1.5 monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--teal)}
+.folio.clean-portfolio .research-evidence-record strong {font-size:20px;line-height:1.2}
+.folio.clean-portfolio .research-evidence-record p {font-size:13px;line-height:1.6}
+.folio.clean-portfolio .research-evidence-record small {margin-top:auto;color:var(--teal);font-size:12px;font-weight:600}
+@media(max-width:620px){.folio.clean-portfolio .research-evidence-index {grid-template-columns:1fr}.folio.clean-portfolio .science-console {padding:12px;gap:14px}.folio.clean-portfolio .science-console figure {padding:4px}}
