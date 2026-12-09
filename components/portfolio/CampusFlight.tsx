@@ -21,7 +21,7 @@ import {
   type RobotRig,
 } from "@/lib/icubModel";
 
-import { createRangeNoise, surveyTargetSpeed, AERIAL_SENSOR_RANGE, } from "@/lib/dronePhysics";
+import { createRangeNoise, surveyTargetSpeed, surveyCornerRadius, slewHeading, AERIAL_SENSOR_RANGE, } from "@/lib/dronePhysics";
 import { createFlightDynamics, advanceFlightDynamics, stopFlightDynamics, sweptFlightBounds, CAMPUS_DRONE } from "@/lib/campusDroneDynamics";
 import { walls, lawns, mapToScene, sceneToMap, routeIntersectsFootprint, type Beam, type Pose, type GroundPolygon } from "@/lib/portfolioSlam";
 
@@ -1644,6 +1644,8 @@ export function CampusFlight({
           new THREE.Vector3(0,.18,4),
           new THREE.Vector3(0,altitude,4),
           new THREE.Vector3(0,altitude,26),
+          new THREE.Vector3(Math.min(12,east),altitude,26),
+          new THREE.Vector3(Math.min(12,east),altitude,4),
           new THREE.Vector3(0,altitude,4),
           new THREE.Vector3(0,2.2,4),
           new THREE.Vector3(0,.35,4));
@@ -2101,6 +2103,9 @@ export function CampusFlight({
     const surveyPreviousVelocity = new THREE.Vector3();
     const surveyAcceleration = new THREE.Vector3();
     const nextDirection = new THREE.Vector3();
+    const incomingLeg = new THREE.Vector3();
+    const outgoingLeg = new THREE.Vector3();
+    let cameraYaw=0;
     const cameraHeading = new THREE.Vector3(0,0,1);
     let surveyProgress = 0;
     const surveyDelta = new THREE.Vector3();
@@ -2263,18 +2268,26 @@ export function CampusFlight({
             const next=surveyRoute[surveyIndex+1];
             // Round cruise corners, but require a settled stop at lift-off/descent gates.
             const verticalGate=!next||Math.abs(surveyRoute[surveyIndex].y-surveyRoute[surveyIndex-1].y)>1||Math.abs(next.y-surveyRoute[surveyIndex].y)>1;
-            const canBlend=false; // stable hover gates; no abrupt reversal at survey endpoints
+            incomingLeg.subVectors(surveyRoute[surveyIndex],surveyRoute[surveyIndex-1]);
+            if(next)outgoingLeg.subVectors(next,surveyRoute[surveyIndex]);else outgoingLeg.set(0,0,0);
+            const cornerRadius=verticalGate?0:surveyCornerRadius(incomingLeg,outgoingLeg);
+            const canBlend=cornerRadius>0;
             const landing=surveyIndex===surveyRoute.length-1&&mappedReady;
-            if(distance<.32&&surveyVelocity.length()<.35&&flightDynamics.commandAcceleration.length()<.55){
+            if((canBlend&&distance<cornerRadius)||(distance<.32&&surveyVelocity.length()<.35&&flightDynamics.commandAcceleration.length()<.55)){
               surveyIndex++;
               // Preserve velocity and attitude continuity between legs.
             }else{
               surveyDelta.normalize();
               // Reach the waypoint acceptance sphere before changing the target.
               // Acceleration limiting provides the continuous turn into the next leg.
-              surveyDelta.multiplyScalar(Math.min(landing?.45:3.5,Math.abs(surveyDelta.y)>.65?1.8:3.5, distance*1.1, surveyTargetSpeed(distance,canBlend,Math.abs(surveyDelta.y))));
+              const verticalFraction=Math.abs(surveyDelta.y);
+              const cruiseSpeed=canBlend?2.8:3.0;
+              const brakingSpeed=canBlend?Math.max(1.7,Math.min(cruiseSpeed,distance*.9)):distance*1.1;
+              surveyDelta.multiplyScalar(Math.min(landing?.45:cruiseSpeed,verticalFraction>.65?1.35:cruiseSpeed,brakingSpeed,surveyTargetSpeed(distance,canBlend,verticalFraction)));
               surveyPreviousVelocity.copy(surveyVelocity);
-              if(distance>1.5&&Math.hypot(surveyDelta.x,surveyDelta.z)>.55)targetYaw=Math.atan2(-surveyDelta.x,-surveyDelta.z);
+              // Yaw follows the planned cruise leg, not noisy position-error corrections.
+              // Hold heading during takeoff, braking at the gate and descent.
+              if(distance>1.5&&!verticalGate&&Math.hypot(incomingLeg.x,incomingLeg.z)>.5)targetYaw=Math.atan2(-incomingLeg.x,-incomingLeg.z);
               const delta=advanceFlightDynamics(flightDynamics,surveyVelocity,surveyDelta,dt,targetYaw,verticalGate?1.5:2.2);
               surveyAcceleration.copy(surveyVelocity).sub(surveyPreviousVelocity).multiplyScalar(1/Math.max(dt,.001));
               pilotCandidate.copy(drone.position).add(delta);
@@ -2550,11 +2563,11 @@ export function CampusFlight({
         // aerial composition derived from the actual mapped bounds and aspect.
         const blend=mappedReady?campusOverviewWeight(progress):0;
         const opening=1-THREE.MathUtils.smootherstep(progress,.025,.13);
-        // Chase from the actual direction of travel. During vertical segments retain the last heading.
-        if(Math.hypot(surveyVelocity.x,surveyVelocity.z)>.4){
-          nextDirection.set(-surveyVelocity.x,0,-surveyVelocity.z).normalize();
-          cameraHeading.lerp(nextDirection,1-Math.exp(-1.6*dt)).normalize();
-        }
+        // Track the aircraft's slew-limited heading rather than the instantaneous
+        // velocity (which can reverse when braking). Avoid zero-vector lerp at 180°.
+        cameraYaw=slewHeading(cameraYaw,flightDynamics.commandYaw,.42*dt);
+        nextDirection.set(Math.sin(cameraYaw),0,Math.cos(cameraYaw));
+        cameraHeading.copy(nextDirection);
         const chaseDistance=THREE.MathUtils.lerp(6,3.8,opening);
         const chaseHeight=THREE.MathUtils.lerp(2.6,1.35,opening);
         const sideOffset=THREE.MathUtils.lerp(1.6,1.15,opening);
