@@ -24,3 +24,51 @@ jobs:
           test -f out/index.html
           test ! -f out/lab/index.html
           test -d out/_next
+
+      - name: Capture redesign browser previews
+        if: github.head_ref == 'design/academic-future'
+        run: |
+          npm install --no-save --package-lock=false --legacy-peer-deps playwright
+          npx playwright install --with-deps chromium
+          mkdir -p preview-root preview-images
+          ln -s "$PWD/out" preview-root/pp
+          python3 -m http.server 4173 --directory preview-root > /tmp/portfolio-preview-server.log 2>&1 &
+          node <<'JS'
+          const { chromium } = require('playwright');
+          (async () => {
+            const browser = await chromium.launch({ args: ['--disable-dev-shm-usage'] });
+            try {
+              for (const [name, viewport, theme] of [
+                ['desktop-light', {width:1440,height:1000}, 'light'],
+                ['desktop-dark', {width:1440,height:1000}, 'dark'],
+                ['mobile-light', {width:390,height:844}, 'light']
+              ]) {
+                const page = await browser.newPage({ viewport, colorScheme:theme, reducedMotion:'reduce' });
+                await page.addInitScript(mode => {
+                  localStorage.setItem('pg-cinematic-intro-v2','done');
+                  localStorage.setItem('portfolio-theme',mode);
+                }, theme);
+                await page.goto('http://127.0.0.1:4173/pp/', {waitUntil:'networkidle', timeout:60000});
+                await page.getByRole('heading', {name:'Panagiota Grosdouli', exact:true}).waitFor();
+                await page.getByRole('heading', {name:'Diploma thesis', exact:true}).scrollIntoViewIfNeeded();
+                await page.evaluate(() => window.scrollTo(0,0));
+                await page.screenshot({path:'preview-images/'+name+'.png',fullPage:true,animations:'disabled'});
+                await page.close();
+              }
+            } finally { await browser.close(); }
+          })().catch(error => { console.error(error); process.exit(1); });
+          JS
+      - name: Upload browser previews
+        if: github.head_ref == 'design/academic-future'
+        uses: actions/upload-artifact@v4
+        with:
+          name: academic-future-screenshots
+          path: preview-images
+          retention-days: 7
+      - name: Upload static site preview
+        if: github.head_ref == 'design/academic-future'
+        uses: actions/upload-artifact@v4
+        with:
+          name: academic-future-static-site
+          path: out
+          retention-days: 7
