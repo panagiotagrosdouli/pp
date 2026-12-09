@@ -57,6 +57,14 @@ jobs:
                 await page.getByRole('heading', {name:'Building intelligence for the physical world.', exact:true}).scrollIntoViewIfNeeded();
                 await page.evaluate(() => window.scrollTo(0,0));
                 await page.screenshot({path:'preview-images/'+name+'.png',fullPage:true,animations:'disabled'});
+                for (const route of ['research','projects','about','creative','cv','contact','projects/diploma-thesis','projects/dynnav','projects/predictive-ros2-delivery-robot','projects/ros2-risk-aware-navigation','projects/safecrossai']) {
+                  const response = await page.goto('http://127.0.0.1:4173/pp/'+route+'/', {waitUntil:'networkidle',timeout:60000});
+                  if (!response || !response.ok()) throw new Error('Failed route: '+route);
+                  await page.locator('main h1').first().waitFor({state:'visible'});
+                  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+                  if (overflow) console.warn('Horizontal overflow: '+route+' / '+name);
+                  await page.screenshot({path:'preview-images/'+name+'--'+route.replaceAll('/','-')+'.png',fullPage:true,animations:'disabled'});
+                }
                 await page.close();
               }
             } finally { await browser.close(); }

@@ -10,7 +10,7 @@ const link = "text-[var(--accent)] underline-offset-4 transition hover:underline
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <section className="border-t border-[var(--line)] py-10">
+    <section className="workspace-cv-section">
       <div className="grid gap-6 sm:grid-cols-[210px_1fr]">
         <h2 className={`pt-0.5 font-mono text-[11px] font-semibold uppercase tracking-[0.24em] ${accent}`}>{label}</h2>
         <div>{children}</div>
@@ -31,7 +31,7 @@ export default function CVPage() {
       <SiteNav />
       <div className="clean-wrap pg-cv-sheet">
         <div className="p-0">
-          <div className="flex flex-wrap items-start justify-between gap-6 pb-10">
+          <div className="workspace-page-header flex flex-wrap items-start justify-between gap-6 pb-10">
             <div>
               <p className={`mb-4 font-mono text-xs font-bold uppercase tracking-[0.26em] ${accent}`}>05 / Curriculum Vitae</p>
               <h1 className="font-serif text-4xl leading-tight tracking-tight text-[var(--foreground)] md:text-5xl">Panagiota Grosdouli</h1>

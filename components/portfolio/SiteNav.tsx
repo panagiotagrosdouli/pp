@@ -42,12 +42,12 @@ export function SiteNav({ theme }: { theme?: "light" | "dark" }) {
   return <header className="folio-nav-wrap">
     <nav aria-label="Main navigation" className="folio-nav">
       <Link href="/" aria-label="Panagiota Grosdouli — Home" className="folio-brand"><span className="pg-mark"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" stroke="currentColor" strokeOpacity=".35"/><path d="M7 23V9h5a4 4 0 0 1 0 8H7M25 10a7 7 0 1 0 0 12v-6h-5" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"/><circle cx="26" cy="6" r="1.4" fill="currentColor"/></svg></span><span className="folio-brand-name">PANAGIOTA GROSDOULI</span></Link>
-      <div className="folio-nav-links">{links.map(link => <Link key={link.href} href={link.href} aria-current={pathname === link.href ? "page" : undefined} className={pathname === link.href ? "active" : ""}>{link.label}</Link>)}</div>
-      <Link className="folio-nav-contact" href="/contact">Contact <span aria-hidden="true">↗</span></Link>
+      <div className="folio-nav-links">{links.map(link => <Link key={link.href} href={link.href} aria-current={pathname.replace(/\/$/, "") === link.href ? "page" : undefined} className={pathname.replace(/\/$/, "") === link.href || (link.href === "/projects" && pathname.startsWith("/projects/")) ? "active" : ""}>{link.label}</Link>)}</div>
+      <Link className="folio-nav-contact" aria-current={pathname === "/contact" || pathname === "/contact/" ? "page" : undefined} href="/contact">Contact <span aria-hidden="true">↗</span></Link>
       <PortfolioTools />
       <ThemeToggle />
       <button type="button" className="folio-nav-menu" aria-expanded={open} aria-controls="mobile-nav" onClick={() => setOpen(!open)}>{open ? "Close" : "Menu"}</button>
     </nav>
-    {open ? <nav aria-label="Mobile navigation" id="mobile-nav" className="folio-mobile-nav">{links.map(link => <Link key={link.href} href={link.href} aria-current={pathname === link.href ? "page" : undefined} onClick={() => setOpen(false)}>{link.label}<span aria-hidden="true">↗</span></Link>)}<Link href="/contact" onClick={() => setOpen(false)}>Contact<span aria-hidden="true">↗</span></Link></nav> : null}
+    {open ? <nav aria-label="Mobile navigation" id="mobile-nav" className="folio-mobile-nav">{links.map(link => <Link key={link.href} href={link.href} aria-current={pathname.replace(/\/$/, "") === link.href ? "page" : undefined} onClick={() => setOpen(false)}>{link.label}<span aria-hidden="true">↗</span></Link>)}<Link href="/contact" onClick={() => setOpen(false)}>Contact<span aria-hidden="true">↗</span></Link></nav> : null}
   </header>;
 }
