@@ -681,3 +681,115 @@ body:has(.pg-opening-cover),body:has(.pg-campus-flight){overflow:hidden}
 
 /* Keep the architecture and flight display visually dominant. */
 @media(min-width:901px){.pg-flight-console:not(.pg-flight-inspection){width:min(270px,calc(100% - 24px));padding:9px;gap:5px}.pg-flight-console:not(.pg-flight-inspection) button{padding:6px 7px;min-height:32px}.pg-flight-console:not(.pg-flight-inspection) .pg-flight-views{gap:4px}}
+
+
+/* Academic Future — a research-led identity; simulation internals remain untouched. */
+:root {
+  --mode-paper:#f7f9fc; --mode-ink:#14233b; --mode-text:#40536a;
+  --mode-quiet:#52667c; --mode-line:#d6e0ea; --mode-accent:#075e74;
+  --mode-panel:#ffffff; --mode-nav:#f7f9fcf5; --mode-button:#103b54;
+  --mode-button-ink:#fff; --world-glow:#e8f4f7; --world-border:#d1dee8;
+  --world-glass:#eef5f8; --world-grid:#1d6b850c;
+}
+:root[data-theme="dark"] {
+  --mode-paper:#0b1422; --mode-ink:#eef5ff; --mode-text:#c0cddd;
+  --mode-quiet:#a5b7cd; --mode-line:#30435a; --mode-accent:#7de3e5;
+  --mode-panel:#132238; --mode-nav:#0b1422f5; --mode-button:#7de3e5;
+  --mode-button-ink:#10263b; --world-glow:#132b43; --world-border:#30465d;
+  --world-glass:#172d42; --world-grid:#7de3e50c;
+}
+.folio.clean-portfolio {background:var(--paper)}
+.clean-portfolio .clean-wrap {max-width:1200px}
+.clean-portfolio .folio-nav-wrap {background:var(--mode-nav)}
+.clean-portfolio .folio-nav {max-width:1296px}
+.clean-portfolio .folio-nav-links a {font-weight:550}
+.clean-portfolio .clean-page-title {color:var(--ink);font-weight:650}
+.clean-portfolio .folio-brand .pg-mark {width:34px;height:34px}
+.clean-portfolio.pg-signature-home .pg-narrative-hero {
+  --paper:#0e2034; --ink:#f3f8ff; --soft-ink:#d4e1ee; --quiet:#b0c5d8;
+  --teal:#83e5e3; --clean-muted:#c1d3e2; --world-border:#486079;
+  --mode-paper:#142b41; --world-glass:#19364c; --rule:#486079;
+  margin-top:clamp(20px,4vw,48px); padding:clamp(24px,5vw,68px);
+  border:1px solid #314d67; border-radius:24px;
+  background:radial-gradient(ellipse at 85% 12%,#204c61 0,transparent 58%),
+    linear-gradient(135deg,#0b192c,#10293e);
+  color:var(--ink); align-items:center; gap:clamp(28px,5vw,64px);
+  overflow:hidden;
+}
+.clean-portfolio.pg-signature-home .pg-narrative-hero::before {
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background-image:linear-gradient(#8fd4e013 1px,transparent 1px),linear-gradient(90deg,#8fd4e013 1px,transparent 1px);
+  background-size:42px 42px; mask-image:linear-gradient(110deg,transparent 10%,#000 85%);
+}
+.clean-portfolio.pg-signature-home .pg-narrative-hero h1 {
+  font-size:clamp(44px,6.1vw,84px); line-height:.99; letter-spacing:-.065em;
+  color:var(--ink); margin:22px 0 16px; max-width:11ch;
+}
+.clean-portfolio.pg-signature-home .pg-hero-copy .clean-lead {color:var(--teal);font-weight:600;line-height:1.45}
+.clean-portfolio.pg-signature-home .pg-narrative-line {color:var(--ink);font-size:clamp(22px,2.4vw,32px);line-height:1.25}
+.clean-portfolio.pg-signature-home .research-intro {color:var(--soft-ink);max-width:57ch}
+.clean-portfolio.pg-signature-home .pg-edition {display:flex;align-items:center;gap:10px;color:var(--teal)}
+.clean-portfolio.pg-signature-home .pg-edition::before {content:"";width:8px;height:8px;flex:none;border-radius:50%;background:#83e5e3;box-shadow:0 0 0 5px #83e5e31a}
+.clean-portfolio.pg-signature-home .pg-sensor-strip {gap:8px;flex-wrap:wrap}
+.clean-portfolio.pg-signature-home .pg-sensor-strip span {border:1px solid #55768a;border-radius:100px;padding:6px 12px;color:#d9eaf4;background:#16334b;font-size:12px}
+.clean-portfolio.pg-signature-home .clean-actions {gap:12px 18px;align-items:center}
+.clean-portfolio.pg-signature-home .pg-hero-copy .clean-primary {background:#83e5e3;color:#0c2437;border:1px solid #83e5e3;border-radius:8px;font-weight:650;gap:12px;text-decoration:none}
+.clean-portfolio.pg-signature-home .pg-hero-copy .pg-signature-launch {background:transparent;color:var(--ink);border:1px solid #7396aa;border-radius:8px;gap:12px;min-height:48px;padding:11px 15px}
+.clean-portfolio.pg-signature-home .pg-hero-copy .pg-signature-launch:hover {background:#264b60;color:#fff;border-color:#83e5e3}
+.clean-portfolio.pg-signature-home .pg-hero-copy .clean-link {color:var(--teal);border-color:#7396aa}
+.clean-portfolio.pg-signature-home .pg-experience-note {color:var(--quiet)}
+.clean-portfolio.pg-signature-home .pg-hero-media {gap:14px}
+.clean-portfolio.pg-signature-home .pg-hero-media .pg-profile-portrait {overflow:hidden;border:1px solid #547084;border-radius:16px;background:#142b41}
+.clean-portfolio.pg-signature-home .pg-hero-media .pg-profile-portrait img {outline:none;display:block;width:100%;aspect-ratio:4/4.15;object-fit:cover}
+.clean-portfolio.pg-signature-home .pg-portrait-caption {color:#b9ccdc;border:0;padding:13px 15px}
+.clean-portfolio.pg-signature-home .pg-portrait-caption strong {color:#f3f8ff}
+.clean-portfolio.pg-signature-home .pg-hero-media .pg-robot-slot {background:#142b41;border:1px solid #486079;border-radius:14px}
+.clean-portfolio.pg-signature-home .pg-companion-guide .pg-guide-button {color:#eef8ff;border-color:#83e5e3}
+.clean-portfolio.pg-signature-home .pg-world-index {border:0;gap:14px;margin:18px 0 0}
+.clean-portfolio.pg-signature-home .pg-world-index a {padding:24px;border:1px solid var(--world-border);background:var(--panel);border-radius:14px;gap:10px;text-decoration:none}
+.clean-portfolio.pg-signature-home .pg-world-index a:hover {border-color:var(--teal);background:var(--world-glass);text-decoration:none}
+.clean-portfolio.pg-signature-home .pg-world-index a>span {font-size:11px;letter-spacing:.1em}
+.clean-portfolio.pg-signature-home .pg-world-index strong {font-size:clamp(19px,2vw,24px)}
+.clean-portfolio.pg-signature-home .clean-section {padding-block:clamp(30px,5vw,64px)}
+.clean-portfolio.pg-signature-home .clean-section-title {display:flex;gap:14px;align-items:baseline;flex-wrap:wrap;padding-bottom:22px}
+.clean-portfolio.pg-signature-home .clean-section-title h2 {margin:0}
+.clean-portfolio.pg-signature-home .clean-section-title .pg-section-index {font:600 11px/1.5 monospace;letter-spacing:.12em;color:var(--teal)}
+.clean-portfolio.pg-signature-home .clean-thesis {border:1px solid var(--world-border);border-radius:18px;background:var(--panel);overflow:hidden}
+.clean-portfolio.pg-signature-home .clean-thesis:hover {border-color:var(--teal);box-shadow:0 12px 30px var(--mode-shadow)}
+.clean-portfolio.pg-signature-home .clean-thesis-image {min-height:320px}
+.clean-portfolio.pg-signature-home .clean-thesis-copy h3 {font-family:Arial,sans-serif;font-size:clamp(23px,2.8vw,33px);font-weight:650}
+.clean-portfolio.pg-signature-home .practice-grid {gap:14px;margin-top:0}
+.clean-portfolio.pg-signature-home .practice-grid article {padding:24px;border:1px solid var(--world-border);border-radius:14px;background:var(--panel)}
+.clean-portfolio.pg-signature-home .practice-grid article>span {display:inline-flex;padding:5px 10px;border-radius:6px;background:var(--world-glass)}
+.clean-portfolio.pg-signature-home .practice-grid h3 {font-size:20px}
+.clean-portfolio.pg-signature-home .pg-contact-band {border:1px solid var(--world-border);border-radius:18px;background:var(--panel);padding:clamp(24px,4vw,48px);margin-bottom:48px}
+.clean-portfolio.pg-signature-home .pg-contact-band h2 {font-family:Arial,sans-serif;font-weight:650;letter-spacing:-.045em}
+.clean-portfolio.pg-signature-home .pg-contact-band .clean-primary {justify-self:end}
+@media(max-width:900px){.clean-portfolio.pg-signature-home .pg-narrative-hero {gap:24px;padding:32px}.clean-portfolio.pg-signature-home .pg-world-index a {padding:18px}}
+@media(max-width:760px){
+  .clean-portfolio.pg-signature-home .pg-narrative-hero {grid-template-columns:1fr;padding:24px;border-radius:18px}
+  .clean-portfolio.pg-signature-home .pg-narrative-hero h1 {font-size:clamp(37px,9vw,62px);max-width:none;overflow-wrap:anywhere}
+  .clean-portfolio.pg-signature-home .pg-hero-media {width:100%;max-width:460px;margin:0 auto}
+  .clean-portfolio.pg-signature-home .pg-world-index {grid-template-columns:1fr}
+  .clean-portfolio.pg-signature-home .clean-thesis-image {min-height:240px}
+  .clean-portfolio.pg-signature-home .pg-contact-band {grid-template-columns:1fr}
+  .clean-portfolio.pg-signature-home .pg-contact-band .clean-primary {justify-self:start}
+}
+@media(max-width:400px){.clean-portfolio.pg-signature-home .pg-narrative-hero {padding:18px}.clean-portfolio.pg-signature-home .pg-hero-copy .pg-signature-launch,.clean-portfolio.pg-signature-home .pg-hero-copy .clean-primary {width:100%;justify-content:space-between}}
+@media print{.clean-portfolio.pg-signature-home .pg-narrative-hero {background:#fff;color:#111;--ink:#111;--teal:#075e74;--soft-ink:#333;--quiet:#444;--clean-muted:#444;border:0;padding:0}.clean-portfolio.pg-signature-home .pg-narrative-hero::before{display:none}.clean-portfolio.pg-signature-home .clean-actions{display:none}}
+
+/* Preview QA: resolve inherited theme values inside the always-dark hero. */
+.clean-portfolio.pg-signature-home .pg-narrative-hero {
+  --mode-ink:#f3f8ff; --mode-text:#d4e1ee; --mode-quiet:#b0c5d8;
+  --mode-line:#486079; --mode-accent:#83e5e3; --mode-panel:#19364c;
+}
+.clean-portfolio.pg-signature-home .pg-companion-guide .pg-world-replay {
+  color:#eef8ff; background:#142b41; border-color:#7396aa;
+}
+.clean-portfolio.pg-signature-home .pg-companion-guide .pg-world-replay:hover {
+  background:#264b60; border-color:#83e5e3;
+}
+/* The short homepage should remain complete in full-page captures and print. */
+.clean-portfolio.pg-signature-home .clean-section {
+  content-visibility:visible; contain-intrinsic-size:none;
+}
