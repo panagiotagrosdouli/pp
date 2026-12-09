@@ -943,3 +943,18 @@ body:has(.pg-opening-cover),body:has(.pg-campus-flight){overflow:hidden}
  .folio.clean-portfolio .clean-projects-head::before,.folio.clean-portfolio .workspace-page-header::before {display:none}
  .folio.clean-portfolio .workspace-cv-section {border:0;border-top:1px solid #cbd5e1;border-radius:0;margin:0;padding:14px 0;background:#fff}
 }
+
+/* Simulation-first entrance: a stable full-screen cover before hydration and while WebGL loads. */
+.pg-signature-home .pg-opening-cover {
+  background:radial-gradient(ellipse at 75% 20%,#204c61 0,transparent 58%),linear-gradient(135deg,#0b192c,#10293e);
+  color:#f3f8ff;
+}
+.pg-signature-home .pg-opening-cover .pg-campus-caption {
+  position:absolute;bottom:0;left:0;right:0;display:grid;gap:12px;
+  max-width:790px;padding:clamp(24px,6vw,80px);
+}
+.pg-signature-home .pg-opening-cover .pg-campus-caption>span {color:#83e5e3;letter-spacing:.14em}
+.pg-signature-home .pg-opening-cover .pg-campus-caption>small {color:#b0c5d8}
+.pg-signature-home .pg-opening-cover .pg-loading-skip {border-color:#83e5e3;color:#f3f8ff;background:#142b41}
+@media (scripting:none) {.pg-signature-home .pg-opening-cover {display:none!important}body:has(.pg-opening-cover) {overflow:auto}}
+@media print {.pg-signature-home .pg-opening-cover {display:none!important}}
