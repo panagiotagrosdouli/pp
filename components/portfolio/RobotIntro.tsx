@@ -41,6 +41,7 @@ export function RobotIntro() {
   const engineeringRef = useRef(false);
   const doneAtRef = useRef(0);
   const flightPending = useRef(false);
+  const startupDismissed = useRef(false);
   const briefPreview=useRef(false);
   const [stats, setStats] = useState({ scans: 0, cells: 0, error: 0, drift: 0, edges: 0, velocity: 0, limited: false, rmse: 0, baselineRmse: 0, headingRmse: 0, loops:0, rpe:0, waypoint: 0, totalWaypoints: route.length-1, simTime: 0, blocked: 0, support: 0, observability: 0, recovery: 0, recovering: false, routeComplete:false });
   const keys = useRef(new Set<string>());
@@ -68,12 +69,13 @@ export function RobotIntro() {
   };
 
   useEffect(() => {
-    let seen=false;
-    try { seen=window.localStorage.getItem(INTRO_STORAGE_KEY)==="done"; } catch { /* storage unavailable */ }
+    // The simulation is the homepage entrance on every visit. Deep links and
+    // the explicit portfolio-only view bypass it, regardless of earlier visits.
+    const directPortfolio = new URLSearchParams(window.location.search).get("view") === "portfolio" || Boolean(window.location.hash);
     // Defer client-only initialization until after the hydration effect.
     // Cancel the scheduled frame on unmount (including Strict Mode replay).
     const frame=requestAnimationFrame(()=>{
-      if(!seen){
+      if(!directPortfolio && !startupDismissed.current){
         if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){
           summaryReturnFocus.current=true;
           setSummary(true);
@@ -397,9 +399,9 @@ export function RobotIntro() {
   };
 
   return <>
-    {flight && <div className="pg-opening-cover" aria-label="Preparing campus flight">
+    {(!bootstrapped || flight) && <div className="pg-opening-cover" role="dialog" aria-modal="true" aria-label="Preparing campus flight">
       <div className="pg-campus-caption"><span>01 / THE BEGINNING</span><strong>Hello. I&apos;m Panagiota.</strong><p>{"And this… is my world. Instead of asking you to read about me, I'd like to take you on a little journey. This is Democritus University of Thrace, in Xanthi, Greece, where I studied Electrical and Computer Engineering from 2020 to 2026."}</p><small>Preparing the interactive campus reconstruction…</small></div>
-      <button type="button" className="pg-loading-skip" onClick={finish}>Skip intro ↗</button>
+      <button type="button" className="pg-loading-skip" onClick={() => { startupDismissed.current = true; setBootstrapped(true); finish(); }}>Skip intro ↗</button>
     </div>}
     {(flight || active) && <CampusFlight
       enabled={flight || active}
