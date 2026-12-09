@@ -27,11 +27,13 @@ export default function ResearchPage() {
           </p>
         </header>
 
+        <nav className="workspace-jump" aria-label="Research topics"><a href="#thesis-project-title">01 / Motion prediction</a><a href="#dynnav-project-title">02 / Recoverability</a><Link href="/projects">03 / Engineering studies ↗</Link></nav>
         <div className="pg-research-axis" aria-label="Research themes"><span>01 · Observe</span><span>02 · Predict</span><span>03 · Decide</span><span>04 · Evaluate</span></div>
         <section className="clean-section pg-research-study" aria-labelledby="thesis-project-title">
           <p className="clean-label">Diploma thesis · Completed 2026</p>
           <h2 id="thesis-project-title" className="mt-3 font-serif text-3xl font-semibold">{thesis.title}</h2>
           <p className="mt-4 max-w-3xl text-sm leading-7 text-[var(--clean-muted)]">{thesis.overview}</p>
+          <figure><Image src={base + "/datasets/imptc/sample_01_overview.jpg"} alt="Dataset sample from a smart intersection used in the diploma thesis" width={960} height={540} className="w-full h-auto"/><figcaption>Example dataset scene used in the thesis; not a prediction output.</figcaption></figure>
           <Link className="clean-link mt-5 inline-block" href="/projects/diploma-thesis">Thesis details ↗</Link>
         </section>
 
