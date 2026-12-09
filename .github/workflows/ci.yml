@@ -26,7 +26,7 @@ jobs:
           test -d out/_next
 
       - name: Capture redesign browser previews
-        if: github.head_ref == 'design/academic-future'
+        if: (github.head_ref == 'design/academic-future' || github.head_ref == 'design/simulation-first')
         run: |
           npm install --no-save --package-lock=false --legacy-peer-deps playwright
           npx playwright install --with-deps chromium
@@ -36,8 +36,28 @@ jobs:
           node <<'JS'
           const { chromium } = require('playwright');
           (async () => {
-            const browser = await chromium.launch({ args: ['--disable-dev-shm-usage'] });
+            const browser = await chromium.launch({ args: ['--disable-dev-shm-usage','--enable-unsafe-swiftshader'] });
             try {
+              const entry = await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'no-preference'});
+              await entry.addInitScript(() => localStorage.setItem('pg-cinematic-intro-v2','done'));
+              await entry.goto('http://127.0.0.1:4173/pp/',{waitUntil:'domcontentloaded'});
+              await entry.locator('.pg-campus-flight, .pg-opening-cover').first().waitFor({state:'attached'});
+              await entry.locator('.pg-campus-flight .pg-campus-render canvas').waitFor({state:'visible',timeout:60000});
+              await entry.waitForTimeout(1500);
+              await entry.screenshot({path:'preview-images/simulation-first-desktop.png'});
+              await entry.locator('.pg-flight-skip').click();
+              await entry.locator('.pg-campus-flight, .pg-opening-cover, .pg-intro-overlay').first().waitFor({state:'detached'});
+              await entry.getByRole('heading',{name:'Panagiota Grosdouli',exact:true}).waitFor({state:'visible'});
+              await entry.reload({waitUntil:'domcontentloaded'});
+              await entry.locator('.pg-campus-flight .pg-flight-skip').waitFor({state:'visible',timeout:60000});
+              await entry.locator('.pg-flight-skip').click();
+              await entry.close();
+              const accessible = await browser.newPage({reducedMotion:'reduce'});
+              await accessible.goto('http://127.0.0.1:4173/pp/',{waitUntil:'domcontentloaded'});
+              await accessible.getByRole('heading',{name:'A journey through robotics'}).waitFor({state:'visible'});
+              await accessible.getByRole('button',{name:'Continue to portfolio',exact:true}).click();
+              await accessible.locator('.pg-reduced-summary').waitFor({state:'detached'});
+              await accessible.close();
               for (const [name, viewport, theme] of [
                 ['desktop-light', {width:1440,height:1000}, 'light'],
                 ['desktop-dark', {width:1440,height:1000}, 'dark'],
@@ -48,7 +68,7 @@ jobs:
                   localStorage.setItem('pg-cinematic-intro-v2','done');
                   localStorage.setItem('portfolio-theme',mode);
                 }, theme);
-                await page.goto('http://127.0.0.1:4173/pp/', {waitUntil:'networkidle', timeout:60000});
+                await page.goto('http://127.0.0.1:4173/pp/?view=portfolio', {waitUntil:'networkidle', timeout:60000});
                 await page.getByRole('heading', {name:'Panagiota Grosdouli', exact:true}).waitFor();
                 await page.locator('.pg-robot-companion').scrollIntoViewIfNeeded();
                 await page.locator('.pg-robot-companion canvas, .pg-robot-fallback').first().waitFor({state:'visible', timeout:30000});
@@ -71,14 +91,14 @@ jobs:
           })().catch(error => { console.error(error); process.exit(1); });
           JS
       - name: Upload browser previews
-        if: github.head_ref == 'design/academic-future'
+        if: (github.head_ref == 'design/academic-future' || github.head_ref == 'design/simulation-first')
         uses: actions/upload-artifact@v4
         with:
           name: academic-future-screenshots
           path: preview-images
           retention-days: 7
       - name: Upload static site preview
-        if: github.head_ref == 'design/academic-future'
+        if: (github.head_ref == 'design/academic-future' || github.head_ref == 'design/simulation-first')
         uses: actions/upload-artifact@v4
         with:
           name: academic-future-static-site
